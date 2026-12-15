@@ -29,7 +29,8 @@ export function RunTool({ session, can, onRun, onStop, config, onConfig }) {
   const text = s?.party.stdout || "";
   // what Party compiled while the program ran: one line per module, from Party's own party/boost.py
   const reports = s?.on === "boost" ? [...new Set(text.split("\n").filter((l) => l.startsWith("[party] ")).map((l) => l.slice(8)))] : [];
-  const address = text.match(LOCAL)?.[0];
+  // offered only while the program runs: after that nothing is listening there
+  const address = busy(s) ? text.match(LOCAL)?.[0] : null;
   return (
     <div className="tool">
       <div className="row">
