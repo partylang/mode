@@ -33,13 +33,14 @@ export function defaultOn(analysis) {
   return (analysis.functions || []).some((f) => f.compiled) ? "party" : "boost";
 }
 
-export default function RunConfig({ at, file, config, fallback, onChange, onRun, close }) {
+export default function RunConfig({ at, file, config, fallback, onChange, onRun, close, opener }) {
   const box = useRef(null), first = useRef(null);
   const [args, setArgs] = useState(config.args || "");
   const on = config.on || fallback;
   useEffect(() => {
     first.current?.focus();
-    const away = (e) => { if (!box.current?.contains(e.target)) close(); };
+    // A press on the button that opened this is that button's to answer: it closes what it opened.
+    const away = (e) => { if (!box.current?.contains(e.target) && !(opener && e.target.closest?.(`[data-opens="${opener}"]`))) close(); };
     const key = (e) => { if (e.key === "Escape") close(); };
     window.addEventListener("mousedown", away); window.addEventListener("keydown", key);
     return () => { window.removeEventListener("mousedown", away); window.removeEventListener("keydown", key); };

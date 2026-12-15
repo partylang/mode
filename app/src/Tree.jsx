@@ -13,10 +13,11 @@ function icon(name) {
   return <File size={15} aria-hidden="true" className="ic" />;
 }
 
-export function Menu({ at, items, close }) {
+export function Menu({ at, items, close, opener }) {
   const box = useRef(null);
   useEffect(() => {
-    const away = (e) => { if (!box.current?.contains(e.target)) close(); };
+    // A press on the button that opened this is that button's to answer: it closes what it opened.
+    const away = (e) => { if (!box.current?.contains(e.target) && !(opener && e.target.closest?.(`[data-opens="${opener}"]`))) close(); };
     const key = (e) => { if (e.key === "Escape") close(); };
     window.addEventListener("mousedown", away); window.addEventListener("keydown", key);
     box.current?.querySelector("button")?.focus();

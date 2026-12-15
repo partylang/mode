@@ -35,7 +35,7 @@ export function RunTool({ session, can, onRun, onStop, config, onConfig }) {
     <div className="tool">
       <div className="row">
         {busy(s) ? <button className="primary stop" onClick={onStop}>Stop</button> : <button className="primary" disabled={!can} onClick={onRun}>Run</button>}
-        <button className="secondary" onClick={onConfig} disabled={!can}>Arguments and more…</button>
+        <button className="secondary" data-opens="config" onClick={onConfig} disabled={!can}>Arguments and more…</button>
       </div>
       {config && <p className="muted run-how">On {ON_WORDS[config.on]}{config.args.length ? <>, with <code className="mono">{config.args.join(" ")}</code></> : ", with no arguments"}.</p>}
       {s?.phase === "building" && <p>Building…</p>}

@@ -395,20 +395,20 @@ export default function App() {
   const stripe = (name, label, keys, Icon, on, click) => (
     <button className={"icon" + (on ? " on" : "")} data-tour={name} aria-label={label} aria-pressed={on} title={keys ? `${label} (${keys})` : label} onClick={click}><Icon size={18} aria-hidden="true" /></button>
   );
-  const columns = `40px ${layout.left ? layout.leftWidth + "px 5px" : ""} minmax(0, 1fr) ${layout.right ? "5px " + layout.rightWidth + "px" : ""} 40px`;
+  const columns = `40px ${layout.left ? layout.leftWidth + "px 1px" : ""} minmax(0, 1fr) ${layout.right ? "1px " + layout.rightWidth + "px" : ""} 40px`;
 
   return (
     <div className="app" data-hint={hint}>
       <header className="toolbar" data-tauri-drag-region>
         <img src="/popper-flat.svg" alt="" />
-        <button className="chip-button" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setProjectMenu({ x: r.left, y: r.bottom + 4 }); }} title={root} aria-haspopup="menu">
+        <button className="chip-button" data-opens="project" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setProjectMenu((open) => (open ? null : { x: r.left, y: r.bottom + 4 })); }} title={root} aria-haspopup="menu">
           <b>{basename(root)}</b><ChevronDown size={13} aria-hidden="true" />
         </button>
         {git?.branch && <span className="branch" title={`git branch ${git.branch}`}><GitBranch size={13} aria-hidden="true" />{git.branch}</span>}
         <span className="grow" data-tauri-drag-region />
         <div className="runner" role="group" aria-label="Run">
-          <button className="target mono" data-tour="config" disabled={!isPython} aria-haspopup="dialog" title="Arguments, and what this file runs on"
-            onClick={(e) => { const r = e.currentTarget.closest(".runner").getBoundingClientRect(); setShowConfig({ right: Math.max(8, window.innerWidth - r.right), top: r.bottom + 6 }); }}>
+          <button className="target mono" data-tour="config" data-opens="config" disabled={!isPython} aria-haspopup="dialog" title="Arguments, and what this file runs on"
+            onClick={(e) => { const r = e.currentTarget.closest(".runner").getBoundingClientRect(); setShowConfig((open) => (open ? null : { right: Math.max(8, window.innerWidth - r.right), top: r.bottom + 6 })); }}>
             {tab ? basename(tab.path) : "no file"}{isPython && runArgs.length > 0 && <span className="args"> {runArgs.join(" ")}</span>}<ChevronDown size={12} aria-hidden="true" />
           </button>
           {busy
@@ -473,7 +473,7 @@ export default function App() {
         )}
         {layout.left && <Divider side="left" value={layout.leftWidth} set={(v) => set({ leftWidth: v })} min={180} max={520} />}
 
-        <main className="centre" style={{ gridTemplateRows: `minmax(0, 1fr) ${bottom ? "5px " + layout.bottomHeight + "px" : ""}` }}>
+        <main className="centre" style={{ gridTemplateRows: `minmax(0, 1fr) ${bottom ? "1px " + layout.bottomHeight + "px" : ""}` }}>
           <section className="editors">
             <div className="tabs" role="tablist">
               {tabs.map((t) => (
@@ -554,7 +554,7 @@ export default function App() {
         {layout.right && <Divider side="right" value={layout.rightWidth} set={(v) => set({ rightWidth: v })} min={260} max={560} />}
         {layout.right && (
           <aside className="right">
-            <div className="tool-title"><span><span className="label">{isNotebook ? "Disco" : tool === "race" ? "Race" : "Run"}</span>{(session || tab) && <span className="muted mono"> · {basename(isNotebook ? tab.path : session ? session.file : tab.path)}</span>}</span>
+            <div className="tool-title"><span><span className="label">{isNotebook ? "Disco" : tool === "race" ? "Race" : "Run"}</span>{(session || tab) && <span className="muted mono">· {basename(isNotebook || !(session && session.kind === tool) ? tab.path : session.file)}</span>}</span>
               <button className="icon small" aria-label="Hide this panel" title="Hide" onClick={() => set({ right: false })}><Minus size={15} aria-hidden="true" /></button></div>
             {isNotebook ? (
               <div className="tool">
@@ -565,7 +565,7 @@ export default function App() {
             ) : tool === "race"
               ? <RaceTool session={session} analysis={analysis} can={can} onRace={(force) => launch("race", force)} onStop={stop} onJump={reveal} onShare={share} />
               : <RunTool session={session} can={can} onRun={() => launch("run")} onStop={stop} config={isPython ? { on: runOn, args: runArgs } : null}
-                  onConfig={() => setShowConfig({ right: 54, top: 46 })} />}
+                  onConfig={() => setShowConfig((open) => (open ? null : { right: 54, top: 46 }))} />}
           </aside>
         )}
         <nav className="stripe right-stripe" aria-label="Run tools">
@@ -578,7 +578,7 @@ export default function App() {
       <StatusBar root={root} path={tab?.path} cursor={isNotebook ? null : cursor} git={git} env={env} analysis={isPython ? analysis : null} dirty={tab?.dirty}
         onEnv={() => setShowSettings(true)} onProblems={() => showBottom("problems")} onCrumb={() => set({ left: "project" })} />
 
-      {projectMenu && <Menu at={projectMenu} close={() => setProjectMenu(null)} items={[
+      {projectMenu && <Menu at={projectMenu} opener="project" close={() => setProjectMenu(null)} items={[
         { label: "Open Folder…", keys: "⌘O", run: pickFolder },
         { label: "Open the Examples", run: openExamples },
         ...(recents.filter((p) => p !== root).length ? ["-"] : []),
@@ -588,7 +588,7 @@ export default function App() {
       {confirm && <Confirm {...confirm} close={() => setConfirm(null)} />}
       {showThemes && <ThemeSheet value={theme} onPick={pickTheme} close={() => setShowThemes(false)} />}
       {showConfig && isPython && <RunConfig at={showConfig} file={basename(tab.path)} config={config} fallback={defaultOn(analysis)}
-        onChange={(next) => setConfigs((all) => ({ ...all, [configKey]: next }))} onRun={() => launch("run")} close={() => setShowConfig(null)} />}
+        onChange={(next) => setConfigs((all) => ({ ...all, [configKey]: next }))} onRun={() => launch("run")} close={() => setShowConfig(null)} opener="config" />}
       {learn.on && <Coach learn={learn} set={setLearn} act={tourAct} />}
       {first && <FirstRun theme={theme} onTheme={pickTheme} onTour={startTour} onOpen={() => { onboarded(); pickFolder(); }} close={onboarded} />}
       {showSettings && <SettingsSheet settings={settings} save={saveSettings} close={() => setShowSettings(false)} />}

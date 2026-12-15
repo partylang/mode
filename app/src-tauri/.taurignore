@@ -1,0 +1,3 @@
+# What build.rs copies in (the engine and Party): the dev watcher must not rebuild because of them,
+# or every build starts the next one.
+resources/
