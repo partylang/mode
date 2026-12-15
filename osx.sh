@@ -64,7 +64,7 @@ xattr -cr "$STAGED"
 
 # The app must carry what it runs: its engine, and Party with its runtime and
 # library modules. An app without them is a broken release.
-for f in MacOS/mode Resources/python/mode_probe.py Resources/python/disco_kernel.py Resources/party/party/cli.py Resources/party/party/boost.py Resources/party/party/arrays.py Resources/party/party/boostsite/sitecustomize.py Resources/party/party/rt.py Resources/party/party/accel.py Resources/party/party/lib/math.py Resources/party/LICENSE; do
+for f in MacOS/mode Resources/python/mode_probe.py Resources/python/disco_kernel.py Resources/party/party/cli.py Resources/party/party/boost.py Resources/party/party/arrays.py Resources/party/party/methods.py Resources/party/party/boostsite/sitecustomize.py Resources/party/party/rt.py Resources/party/party/accel.py Resources/party/party/lib/math.py Resources/party/LICENSE; do
     [ -f "$STAGED/Contents/$f" ] || { echo "the app is missing Contents/$f" >&2; exit 1; }
 done
 if ! diff -rq -x "__pycache__" -x ".DS_Store" ../party/party "$STAGED/Contents/Resources/party/party" >/dev/null; then
