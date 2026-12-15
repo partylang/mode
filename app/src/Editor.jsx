@@ -2,9 +2,9 @@
 // function's first line: "assembly", or "CPython" and why.
 import { useEffect, useRef } from "react";
 import { Decoration, drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, rectangularSelection, WidgetType } from "@codemirror/view";
-import { EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
+import { Compartment, EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
+import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, completionStatus } from "@codemirror/autocomplete";
 import { markdown } from "@codemirror/lang-markdown";
 import { python } from "@codemirror/lang-python";
 import { bracketMatching, foldGutter, foldKeymap, HighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
@@ -90,23 +90,39 @@ export function languageOf(path) {
   return /\.pyi?$/.test(path) ? "python" : /\.(md|markdown)$/.test(path) ? "markdown" : "text";
 }
 
-export default function Editor({ text, onChange, onSave, onRun, onCursor, marks, problems, jump, small, language = "python" }) {
+/**
+ * `onView` is given the editor once it is there (and null when it goes): a notebook reaches its cells' editors that way.
+ * `onLeave(-1 | 1)` is asked when the arrow keys run off the first or the last line; true means the caller took it.
+ * `numbers` shows line numbers in a small editor.
+ * `version` goes up when `text` was changed from outside (a cell joined with its neighbour, or cut in two):
+ * only then is the editor's text replaced. What is typed never comes back through `text`.
+ */
+export default function Editor({ text, version = 0, onChange, onSave, onRun, onCursor, onView, onLeave, numbers, marks, problems, jump, small, language = "python" }) {
   const host = useRef(null);
   const view = useRef(null);
+  const gutter = useRef(new Compartment());
   const handlers = useRef({});
-  handlers.current = { onChange, onSave, onRun, onCursor };
+  handlers.current = { onChange, onSave, onRun, onCursor, onView, onLeave };
 
   useEffect(() => {
+    const leave = (by) => (v) => {
+      const range = v.state.selection.main, doc = v.state.doc;
+      if (!handlers.current.onLeave || !range.empty || completionStatus(v.state)) return false;
+      const line = doc.lineAt(range.head).number;
+      return line === (by < 0 ? 1 : doc.lines) ? !!handlers.current.onLeave(by) : false;
+    };
     const keys = [
       { key: "Mod-s", preventDefault: true, run: () => { handlers.current.onSave?.(); return true; } },
       { key: "Shift-Enter", preventDefault: true, run: () => { if (!handlers.current.onRun) return false; handlers.current.onRun(); return true; } },
+      { key: "ArrowUp", run: leave(-1) },
+      { key: "ArrowDown", run: leave(1) },
     ];
     view.current = new EditorView({
       parent: host.current,
       state: EditorState.create({
         doc: text,
         extensions: [
-          small ? [] : [lineNumbers(), foldGutter(), lintGutter(), highlightActiveLine(), highlightActiveLineGutter(), search({ top: true })],
+          small ? gutter.current.of(numbers ? lineNumbers() : []) : [lineNumbers(), foldGutter(), lintGutter(), highlightActiveLine(), highlightActiveLineGutter(), search({ top: true })],
           history(), drawSelection(), rectangularSelection(), EditorState.allowMultipleSelections.of(true), bracketMatching(), closeBrackets(), indentOnInput(),
           autocompletion(), highlightSelectionMatches(), indentUnit.of("    "), (LANGUAGES[language] || LANGUAGES.text)(),
           syntaxHighlighting(colours), look, badges,
@@ -121,12 +137,20 @@ export default function Editor({ text, onChange, onSave, onRun, onCursor, marks,
         ],
       }),
     });
-    return () => view.current.destroy();
+    handlers.current.onView?.(view.current);
+    return () => { handlers.current.onView?.(null); view.current.destroy(); };
     // the editor is made once for a file; later text comes from typing
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => { view.current?.dispatch({ effects: setBadges.of(marks || []) }); }, [marks]);
+  useEffect(() => { if (small) view.current?.dispatch({ effects: gutter.current.reconfigure(numbers ? lineNumbers() : []) }); }, [numbers, small]);
+
+  useEffect(() => {
+    const v = view.current;
+    if (v && text !== v.state.doc.toString()) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
 
   // Party's notes about the saved file, as marks in the gutter and under the line.
   useEffect(() => {

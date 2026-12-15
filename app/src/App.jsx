@@ -517,7 +517,7 @@ export default function App() {
                 {!error && !env?.problem && isPython && analysis?.mode === "assembly" && <><span className="pill">assembly</span><span>The whole program compiles to native code.</span></>}
                 {!error && !env?.problem && isPython && analysis?.mode === "hybrid" && <><span className="pill grey">CPython</span><span>Runs on CPython, with {analysis.functions.filter((f) => f.compiled).length} of {analysis.functions.length} functions compiled.</span><button className="link" onClick={() => reveal(analysis.reason.line)}>Line {analysis.reason.line}: {analysis.reason.message}</button></>}
                 {!error && !env?.problem && isPython && (analysis?.mode === "syntax" || analysis?.mode === "error") && <button className="link" onClick={() => reveal(analysis.reason.line)}>Line {analysis.reason.line}: {analysis.reason.message}</button>}
-                {!error && !env?.problem && isNotebook && <span className="muted">Disco notebook · Shift+Enter runs a cell</span>}
+                {!error && !env?.problem && isNotebook && <span className="muted">Disco notebook · Shift+Enter runs a cell · Esc, then H, for every key</span>}
               </div>
             )}
             <div className="stack">

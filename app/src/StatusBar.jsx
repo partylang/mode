@@ -1,7 +1,7 @@
 // The bar along the bottom: where you are, and what the file runs on.
 import { GitBranch } from "lucide-react";
 
-const MODES = { assembly: ["assembly", "The whole program compiles to native code."], hybrid: ["hybrid", "Runs on CPython, with the functions Party can compile as native code."], syntax: ["syntax error", "Python cannot parse this file."], noparty: ["no Party", "Party is not available in this Python."], error: ["error", "Party could not look at this file."] };
+const MODES = { assembly: ["assembly", "The whole program compiles to native code."], hybrid: ["Python + assembly", "Runs on CPython, with the functions Party can compile as native code."], syntax: ["syntax error", "Python cannot parse this file."], noparty: ["no Party", "Party is not available in this Python."], error: ["error", "Party could not look at this file."] };
 
 export default function StatusBar({ root, path, cursor, git, env, analysis, dirty, kernel, onEnv, onProblems, onCrumb }) {
   const project = root ? root.split("/").pop() : "";
