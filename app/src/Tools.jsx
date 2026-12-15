@@ -27,7 +27,7 @@ export function RunTool({ session, can, onRun, onStop, config, onConfig }) {
   const s = session?.kind === "run" ? session : null;
   const words = { running: "running", finished: "finished", failed: "", timeout: "stopped: it ran too long", stopped: "stopped", waiting: "" };
   const text = s?.party.stdout || "";
-  // what Party compiled while the program ran: one line per module, from Party's own party/boost.py
+  // what Party compiled while the program ran, and what it left to Python: one line each, from Party's own party/boost.py
   const reports = s?.on === "boost" ? [...new Set(text.split("\n").filter((l) => l.startsWith("[party] ")).map((l) => l.slice(8)))] : [];
   // offered only while the program runs: after that nothing is listening there
   const address = busy(s) ? text.match(LOCAL)?.[0] : null;
@@ -54,7 +54,7 @@ export function RunTool({ session, can, onRun, onStop, config, onConfig }) {
               <div className="label">Compiled by Party</div>
               {reports.length === 0
                 ? <p className="muted">{busy(s) ? "Nothing yet. A module is compiled when the program imports it." : "Nothing: Party found no function in the project's modules that it could compile."}</p>
-                : <ul className="reports">{reports.map((r) => <li key={r}><span className="pill">assembly</span><span>{r}</span></li>)}</ul>}
+                : <ul className="reports">{reports.map((r) => <li key={r}>{r.includes(": compiled ") ? <span className="pill">assembly</span> : <span className="pill grey">Python</span>}<span>{r}</span></li>)}</ul>}
             </div>
           )}
           {s.build?.ok && s.build.hybrid && s.build.compiled.length === 0 && s.on === "party" && !busy(s) && (
