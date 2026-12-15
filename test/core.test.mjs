@@ -96,9 +96,10 @@ test("stop ends a race that would not end", async () => {
   assert.equal(s.cpython.status, "stopped");
 });
 
-test("the timeout ends a run", async () => {
-  const s = await core.launch("run", python, fixture("forever.py"), 1, () => {}).done;
+test("the time limit ends a race (a run has none: a server is meant to stay up)", async () => {
+  const s = await core.launch("race", python, fixture("forever.py"), 1, () => {}).done;
   assert.equal(s.party.status, "timeout");
+  assert.equal(s.cpython.status, "timeout");
 });
 
 test("speedups and times read the way people say them", () => {
@@ -108,4 +109,66 @@ test("speedups and times read the way people say them", () => {
   assert.equal(core.secondsText(0.0441), "0.044 s");
   assert.equal(core.secondsText(0.004), "4.0 ms");
   assert.equal(core.secondsText(12.345), "12.35 s");
+});
+
+// ---- run configurations ----------------------------------------------------
+
+test("parseArgs splits as a shell would", () => {
+  assert.deepEqual(core.parseArgs("runserver 8000").args, ["runserver", "8000"]);
+  assert.deepEqual(core.parseArgs(`  a "b c" 'd e'  f\\ g "" `).args, ["a", "b c", "d e", "f g", ""]);
+  assert.deepEqual(core.parseArgs(`"say \\"hi\\""`).args, [`say "hi"`]);
+  assert.equal(core.parseArgs(`"open`).open, true);
+  assert.equal(core.parseArgs("").args.length, 0);
+});
+
+test("what a file runs on when nothing was chosen", async () => {
+  assert.equal(core.defaultOn(undefined), "party");
+  assert.equal(core.defaultOn(await core.analyze(python, probe, fixture("fib.py"))), "party");
+  // serve.py compiles nothing itself: its work is in the project's modules, so it is boosted.
+  assert.equal(core.defaultOn(await core.analyze(python, probe, fixture("project/serve.py"))), "boost");
+});
+
+test("a boosted run: arguments arrive, a module of the project is compiled, Party says so", async () => {
+  const file = fixture("project/serve.py");
+  const s = await core.launch("run", python, file, 60, () => {}, { on: "boost", args: ["alpha", "two words"], root: path.dirname(file) }).done;
+  assert.equal(s.phase, "done");
+  assert.equal(s.on, "boost");
+  assert.equal(s.build, undefined);
+  assert.equal(s.party.exit, 0, s.party.stderr);
+  assert.match(s.party.stdout, /args: \['alpha', 'two words'\]/);
+  assert.match(s.party.stdout, /guarded: True/);
+  assert.match(s.party.stderr, /^\[party\] .*pricing\.py: compiled /m);
+  assert.match(s.party.stderr, /to stderr/);
+});
+
+test("Python alone: the same program, nothing compiled", async () => {
+  const file = fixture("project/serve.py");
+  const s = await core.launch("run", python, file, 60, () => {}, { on: "python", args: ["x"] }).done;
+  assert.equal(s.party.exit, 0, s.party.stderr);
+  assert.match(s.party.stdout, /args: \['x'\]/);
+  assert.match(s.party.stdout, /guarded: False/);
+  assert.doesNotMatch(s.party.stderr, /\[party\]/);
+});
+
+test("a run has no time limit and is stopped by hand; its output shows while it runs", async () => {
+  const file = fixture("project/serve.py");
+  let seen = "";
+  const handle = core.launch("run", python, file, 1, (s) => { seen = s.party.stdout; }, { on: "boost", args: ["forever"], root: path.dirname(file) });
+  const began = Date.now();
+  while (!/listening at/.test(seen) && Date.now() - began < 30_000) await new Promise((r) => setTimeout(r, 50));
+  assert.match(seen, /listening at http:\/\/127\.0\.0\.1:8123\//);
+  await new Promise((r) => setTimeout(r, 1500));               // past the one second a race would allow
+  assert.equal(handle.session.party.status, "running");
+  handle.stop();
+  const s = await handle.done;
+  assert.equal(s.phase, "stopped");
+});
+
+test("a Party build takes the arguments too, and a race gives them to both", async () => {
+  const s = await core.launch("run", python, fixture("args.py"), 60, () => {}, { on: "party", args: ["3", "4"] }).done;
+  assert.equal(s.party.stdout.trim(), "7", s.error || s.party.stderr);
+  const r = await core.launch("race", python, fixture("args.py"), 60, () => {}, { on: "python", args: ["5", "6"] }).done;
+  assert.equal(r.on, "party");
+  assert.equal(r.same, true);
+  assert.equal(r.cpython.stdout.trim(), "11");
 });

@@ -73,3 +73,6 @@ pre.err { color: var(--vscode-errorForeground, #d1242f); }
 .label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { #confetti { display: none; } .bar { transition: none; } }
+.reports { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.reports li { display: flex; gap: 8px; align-items: baseline; }
+.reports .mono { overflow-wrap: anywhere; }

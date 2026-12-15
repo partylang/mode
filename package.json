@@ -12,6 +12,7 @@
   "categories": ["Programming Languages", "Notebooks", "Other"],
   "keywords": ["python", "party", "compiler", "arm64", "notebook", "benchmark"],
   "main": "./dist/extension.js",
+  "files": ["dist/extension.js", "media/icon.png", "media/mode.svg", "media/popper.svg", "media/panel.css", "media/panel.js", "media/ATTRIBUTION.txt", "python/mode_probe.py", "python/disco_kernel.py", "LICENSE"],
   "activationEvents": ["onLanguage:python", "onNotebook:jupyter-notebook"],
   "capabilities": {
     "untrustedWorkspaces": { "supported": false, "description": "Mode builds and runs the Python in the folder." },
@@ -31,6 +32,7 @@
       { "command": "partyMode.run", "title": "Run with Party", "category": "Mode", "icon": "$(play)" },
       { "command": "partyMode.race", "title": "Race against CPython", "category": "Mode", "icon": "$(rocket)" },
       { "command": "partyMode.stop", "title": "Stop", "category": "Mode", "icon": "$(debug-stop)" },
+      { "command": "partyMode.configure", "title": "Arguments and What to Run On…", "category": "Mode", "icon": "$(settings-gear)" },
       { "command": "partyMode.showAssembly", "title": "Show Assembly", "category": "Mode", "icon": "$(file-binary)" },
       { "command": "partyMode.shareCard", "title": "Save Share Card", "category": "Mode" },
       { "command": "partyMode.setup", "title": "Set Up This Folder for Party", "category": "Mode" },
@@ -43,7 +45,8 @@
     "menus": {
       "editor/title/run": [
         { "command": "partyMode.run", "when": "resourceLangId == python", "group": "navigation@1" },
-        { "command": "partyMode.race", "when": "resourceLangId == python", "group": "navigation@2" }
+        { "command": "partyMode.race", "when": "resourceLangId == python", "group": "navigation@2" },
+        { "command": "partyMode.configure", "when": "resourceLangId == python", "group": "navigation@3" }
       ],
       "view/title": [
         { "command": "partyMode.installPackage", "when": "view == partyMode.packages", "group": "navigation@1" },
@@ -75,7 +78,7 @@
           "type": "number",
           "default": 60,
           "minimum": 1,
-          "description": "Seconds after which a run or a race is stopped."
+          "description": "Seconds after which a race is stopped. A run has no limit: it goes on until the program ends or you stop it."
         },
         "partyMode.badges": {
           "type": "boolean",
@@ -90,7 +93,7 @@
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.mjs && python3 test/test_kernel.py",
     "test:vscode": "npm run build && node test/vscode/run.mjs",
-    "package": "npm run check && npm run build && vsce package --no-dependencies"
+    "package": "npm run check && npm run build && node package.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

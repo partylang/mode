@@ -222,6 +222,71 @@ function splitTimeReport(stderr: string): { stderr: string; memoryMb: number | n
   return { stderr: lines.slice(0, at).join("\n"), memoryMb };
 }
 
+/** What a file is run on: a Party build of it, Python with Party compiling the project's modules, or Python alone. */
+export type RunOn = "party" | "boost" | "python";
+
+export const RUN_ON: { id: RunOn; label: string; detail: string }[] = [
+  { id: "party", label: "A Party build", detail: "Build this file with Party and run the binary. Best for a program that is one file, or a few." },
+  { id: "boost", label: "Python, with Party for its modules", detail: "Run on your Python. Party compiles what it can of the project's own modules as they are imported. For servers and anything built on a framework." },
+  { id: "python", label: "Python alone", detail: "Run on your Python, without Party." },
+];
+
+/** How a file is run: its arguments and what it runs on. `root` is the project, for a boosted run. */
+export interface RunConfig {
+  args: string[];
+  on: RunOn;
+  root?: string;
+}
+
+/** Arguments as a shell would split them: spaces separate, quotes keep together, a backslash takes the next character as it is. */
+export function parseArgs(text: string): { args: string[]; open: boolean } {
+  const out: string[] = [];
+  let word = "";
+  let quote: string | null = null;
+  let started = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (quote) {
+      if (c === quote) {
+        quote = null;
+      } else if (c === "\\" && quote === '"' && i + 1 < text.length) {
+        i += 1;
+        word += text[i];
+      } else {
+        word += c;
+      }
+    } else if (c === '"' || c === "'") {
+      quote = c;
+      started = true;
+    } else if (c === "\\" && i + 1 < text.length) {
+      i += 1;
+      word += text[i];
+      started = true;
+    } else if (/\s/.test(c)) {
+      if (started || word) {
+        out.push(word);
+      }
+      word = "";
+      started = false;
+    } else {
+      word += c;
+      started = true;
+    }
+  }
+  if (started || word) {
+    out.push(word);
+  }
+  return { args: out, open: quote !== null };
+}
+
+/** What a file runs on when nothing was chosen: a Party build, unless Party could compile none of it. */
+export function defaultOn(analysis: Analysis | undefined): RunOn {
+  if (!analysis || analysis.mode === "assembly" || analysis.mode === "syntax") {
+    return "party";
+  }
+  return (analysis.functions || []).some((f) => f.compiled) ? "party" : "boost";
+}
+
 function start(cmd: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, timeoutMs: number, changed: () => void): Running {
   const state = lane();
   const measured = process.platform === "darwin" && fs.existsSync("/usr/bin/time");
@@ -243,7 +308,7 @@ function start(cmd: string, args: string[], cwd: string, env: NodeJS.ProcessEnv,
       child.kill("SIGKILL");
     }
   };
-  const timer = setTimeout(() => kill("timeout"), timeoutMs);
+  const timer = timeoutMs > 0 ? setTimeout(() => kill("timeout"), timeoutMs) : undefined;   // 0: until it ends or is stopped
   child.stdout!.setEncoding("utf8").on("data", (chunk: string) => {
     if (state.stdout.length < LIMIT_OUTPUT) {
       state.stdout += chunk;
@@ -284,6 +349,9 @@ function start(cmd: string, args: string[], cwd: string, env: NodeJS.ProcessEnv,
 export interface Session {
   kind: "run" | "race";
   file: string;
+  /** What it ran on, and with which arguments. */
+  on: RunOn;
+  args: string[];
   phase: "building" | "running" | "done" | "failed" | "stopped";
   build?: Build;
   party: Lane;
@@ -306,17 +374,40 @@ function touch(l: Lane): void {
 }
 
 /**
- * Builds a file with Party and runs the binary; for a race, CPython runs the
- * source at the same time. `changed` is called whenever the session has news,
- * and about twenty times a second while something runs.
+ * Runs a file the way `config` says. A Party build: the file is built and the
+ * binary runs. Boosted: Python runs it with `-m party.boost`, which compiles
+ * the project's own modules as they are imported. Python alone: as it says.
+ * A race is always a Party build against CPython, with the same arguments.
+ * A run goes on until the program ends or is stopped; a race has a time
+ * limit. `changed` is called whenever the session has news, and about twenty
+ * times a second while something runs.
  */
-export function launch(kind: "run" | "race", python: Python, file: string, timeoutSeconds: number, changed: (s: Session) => void): Handle {
-  const session: Session = { kind, file, phase: "building", party: lane(), cpython: lane() };
+export function launch(kind: "run" | "race", python: Python, file: string, timeoutSeconds: number, changed: (s: Session) => void, config?: RunConfig): Handle {
+  const on: RunOn = kind === "race" ? "party" : config?.on ?? "party";
+  const args = config?.args ?? [];
+  const session: Session = { kind, file, on, args, phase: on === "party" ? "building" : "running", party: lane(), cpython: lane() };
   let runs: Running[] = [];
   let stopped = false;
   const notify = () => changed(session);
   const done = (async (): Promise<Session> => {
     notify();
+    if (on !== "party") {
+      const cwd = path.dirname(file);
+      const command = on === "boost" ? ["-m", "party.boost", "--root", config?.root ?? cwd, file, ...args] : [file, ...args];
+      const env = { ...environment(python), PYTHONUNBUFFERED: "1" };
+      const only = start(python.path, command, cwd, env, 0, notify);
+      session.party = only.lane;
+      runs = [only];
+      const ticking = setInterval(() => {
+        touch(session.party);
+        notify();
+      }, 50);
+      await only.done;
+      clearInterval(ticking);
+      session.phase = stopped ? "stopped" : "done";
+      notify();
+      return session;
+    }
     const built = await build(python, file);
     session.build = built;
     if (stopped) {
@@ -332,13 +423,13 @@ export function launch(kind: "run" | "race", python: Python, file: string, timeo
     }
     const cwd = path.dirname(file);
     const env = environment(python);
-    const timeoutMs = timeoutSeconds * 1000;
+    const timeoutMs = kind === "race" ? timeoutSeconds * 1000 : 0;
     session.phase = "running";
-    const party = start(built.binary, [], cwd, env, timeoutMs, notify);
+    const party = start(built.binary, args, cwd, env, timeoutMs, notify);
     session.party = party.lane;
     runs = [party];
     if (kind === "race") {
-      const cpython = start(python.path, [file], cwd, env, timeoutMs, notify);
+      const cpython = start(python.path, [file, ...args], cwd, env, timeoutMs, notify);
       session.cpython = cpython.lane;
       runs.push(cpython);
     }

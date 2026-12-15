@@ -1,0 +1,3 @@
+[submodule "mode-downloads"]
+	path = mode-downloads
+	url = https://github.com/partylang/mode-downloads.git

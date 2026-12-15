@@ -61,6 +61,22 @@ exports.run = async function run() {
   const ran = api.session();
   check("run: the binary prints the answer", ran && ran.phase === "done" && ran.party.stdout.trim() === "832040", ran && { phase: ran.phase, error: ran.error });
 
+  // How a file is run is kept for the file: arguments, and what it runs on.
+  await api.remember(fib, { args: "one 'two words'", on: "python" });
+  await vscode.commands.executeCommand("partyMode.run");
+  const plain = api.session();
+  check("run configuration: Python alone, with the arguments", plain && plain.phase === "done" && plain.on === "python" && !plain.build
+    && plain.party.stdout.trim() === "832040" && JSON.stringify(plain.args) === JSON.stringify(["one", "two words"]), plain && { phase: plain.phase, on: plain.on, args: plain.args, out: plain.party.stdout, err: plain.party.stderr });
+  await api.remember(fib, { args: "", on: "boost" });
+  await vscode.commands.executeCommand("partyMode.run");
+  const boosted = api.session();
+  check("run configuration: boosted runs on Python through party.boost", boosted && boosted.phase === "done" && boosted.on === "boost" && boosted.party.exit === 0
+    && boosted.party.stdout.trim() === "832040", boosted && { phase: boosted.phase, on: boosted.on, exit: boosted.party.exit, out: boosted.party.stdout, err: boosted.party.stderr.slice(0, 300) });
+  await api.remember(fib, { args: "" });
+  await vscode.commands.executeCommand("partyMode.run");
+  const back = api.session();
+  check("run configuration: nothing chosen is a Party build again", back && back.phase === "done" && back.on === "party" && !!back.build && back.build.ok, back && { phase: back.phase, on: back.on });
+
   await vscode.window.showTextDocument(fib);
   await vscode.commands.executeCommand("partyMode.showAssembly");
   const listing = await until(() => vscode.workspace.textDocuments.find((d) => d.uri.scheme === "party-assembly" && /_main/.test(d.getText())), 30);

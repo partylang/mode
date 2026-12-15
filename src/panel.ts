@@ -3,7 +3,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
-import { Analysis, Handle, launch, Session } from "./core";
+import { Analysis, defaultOn, Handle, launch, parseArgs, RUN_ON, RunConfig, RunOn, Session } from "./core";
 import { Interpreter } from "./python";
 
 type Tool = "run" | "race";
@@ -26,7 +26,65 @@ export class Panel implements vscode.WebviewViewProvider {
     private readonly extensionUri: vscode.Uri,
     private readonly interpreter: Interpreter,
     private readonly analysisOf: (uri: vscode.Uri) => Promise<Analysis | undefined>,
+    private readonly memory: vscode.Memento,
   ) {}
+
+  // ---- how a file is run: kept for each file, so that Run on manage.py always means the same thing
+
+  /** What was chosen for a file: its arguments as typed, and what it runs on (nothing: Mode picks). */
+  private saved(file: vscode.Uri): { args: string; on?: RunOn } {
+    return this.memory.get<Record<string, { args: string; on?: RunOn }>>("partyMode.run", {})[file.fsPath] ?? { args: "" };
+  }
+
+  private config(file: vscode.Uri): RunConfig {
+    const saved = this.saved(file);
+    const root = vscode.workspace.getWorkspaceFolder(file)?.uri.fsPath;
+    return { args: parseArgs(saved.args).args, on: saved.on ?? defaultOn(this.analysis), root };
+  }
+
+  /** Asks for the arguments and what to run on, with VS Code's own pickers. */
+  async configure(): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    if (editor?.document.languageId === "python" && editor.document.uri.scheme === "file") {
+      this.file = editor.document.uri;
+    }
+    const file = this.file;
+    if (!file) {
+      void vscode.window.showInformationMessage("Open a Python file to say how it runs.");
+      return;
+    }
+    this.analysis = (await this.analysisOf(file)) ?? this.analysis;
+    const saved = this.saved(file);
+    const name = file.path.split("/").pop();
+    const args = await vscode.window.showInputBox({
+      title: `Run ${name}: arguments`,
+      value: saved.args,
+      placeHolder: "runserver 8000",
+      prompt: "What the program is started with. Quotes keep words together. Leave empty for none.",
+      validateInput: (text) => (parseArgs(text).open ? "A quote is not closed." : undefined),
+    });
+    if (args === undefined) {
+      return;
+    }
+    const usual = defaultOn(this.analysis);
+    const now = saved.on ?? usual;
+    const picked = await vscode.window.showQuickPick(
+      RUN_ON.map((o) => ({ label: o.label, description: (o.id === now ? "now" : "") + (o.id === usual ? (o.id === now ? ", " : "") + "Mode's choice for this file" : ""), detail: o.detail, id: o.id })),
+      { title: `Run ${name} on`, placeHolder: "A run goes on until the program ends or you stop it. A race always uses a Party build against CPython." },
+    );
+    if (!picked) {
+      return;
+    }
+    await this.remember(file, { args, on: picked.id === usual ? undefined : picked.id });
+  }
+
+  /** Keeps how a file is run. */
+  async remember(file: vscode.Uri, saved: { args: string; on?: RunOn }): Promise<void> {
+    const all = { ...this.memory.get<Record<string, { args: string; on?: RunOn }>>("partyMode.run", {}) };
+    all[file.fsPath] = saved;
+    await this.memory.update("partyMode.run", all);
+    this.post();
+  }
 
   dispose(): void {
     this.handle?.stop();
@@ -110,9 +168,11 @@ export class Panel implements vscode.WebviewViewProvider {
 
   private state(): unknown {
     const a = this.analysis;
+    const config = this.file ? this.config(this.file) : null;
     return {
       tool: this.tool,
       file: this.file ? path.basename(this.file.fsPath) : null,
+      config: config ? { args: config.args, on: config.on, label: RUN_ON.find((o) => o.id === config.on)?.label ?? "" } : null,
       env: this.envText ?? null,
       analysis: a
         ? {
@@ -181,13 +241,16 @@ export class Panel implements vscode.WebviewViewProvider {
     const id = ++this.runs;
     const seconds = vscode.workspace.getConfiguration("partyMode", this.file).get<number>("raceTimeout") ?? 60;
     const file = this.file.fsPath;
+    if (kind === "run") {
+      this.analysis = (await this.analysisOf(this.file)) ?? this.analysis;    // what it runs on by itself depends on it
+    }
     this.handle = launch(kind, found.python, file, seconds, (session) => {
       if (id !== this.runs) {
         return;
       }
       this.session = { ...session, id };
       this.post();
-    });
+    }, this.config(this.file));
     void vscode.commands.executeCommand("setContext", "partyMode.hasRace", false);
     const session = await this.handle.done;
     if (id !== this.runs) {
@@ -243,6 +306,9 @@ export class Panel implements vscode.WebviewViewProvider {
         break;
       case "run":
         await this.start("run");
+        break;
+      case "configure":
+        await this.configure();
         break;
       case "race":
         await this.start("race", m.force === true);

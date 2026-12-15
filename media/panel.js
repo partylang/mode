@@ -102,18 +102,35 @@
     const s = state.session && state.session.kind === "run" ? state.session : null;
     const out = [];
     const can = state.file && !(state.env && state.env.problem);
+    const c = state.config;
     out.push(el("div", { class: "row" },
       busy(s) ? el("button", { class: "secondary", onclick: () => send("stop") }, "Stop")
-        : el("button", { class: "primary", disabled: !can, onclick: () => send("run") }, "Run with Party")));
-    if (!s) {
-      out.push(el("p", { class: "muted" }, "Builds the file with Party and runs the binary."));
-      return out;
+        : el("button", { class: "primary", disabled: !can, onclick: () => send("run") }, "Run"),
+      el("button", { class: "secondary", disabled: !can, onclick: () => send("configure") }, "Arguments and more…")));
+    if (c) {
+      out.push(el("p", { class: "muted" }, "On " + onWords[c.on] + (c.args.length ? ", with " : ", with no arguments."),
+        c.args.length ? el("span", { class: "mono" }, c.args.join(" ")) : null, c.args.length ? "." : null));
     }
+    if (!s) return out;
     if (s.phase === "building") out.push(el("p", {}, "Building…"));
     if (s.phase === "failed") out.push(...failed(s));
-    if (s.build && s.build.ok) {
-      const lane = s.party;
-      const status = { running: "running", finished: "finished", failed: `ended with exit code ${lane.exit}`, timeout: "stopped: it ran too long", stopped: "stopped", waiting: "" }[lane.status];
+    const lane = s.party, on = s.on || "party";
+    const status = { running: "running", finished: "finished", failed: `ended with exit code ${lane.exit}`, timeout: "stopped: it ran too long", stopped: "stopped", waiting: "" }[lane.status];
+    if (on !== "party" && s.phase !== "building") {
+      // On Python: no build. A boosted run says on stderr what Party compiled, one line for each.
+      const said = on === "boost" ? [...new Set(lane.stderr.split("\n").filter((l) => l.startsWith("[party] ")).map((l) => l.slice(8)))] : [];
+      out.push(el("div", { class: "tiles" },
+        el("div", { class: "tile" }, el("b", { class: "mono" }, seconds(lane.seconds)), el("span", { class: "muted" }, status)),
+        el("div", { class: "tile" }, el("b", {}, on === "boost" ? "Boosted" : "Python"), el("span", { class: "muted" }, on === "boost" ? "Party compiles modules as they load" : "without Party")),
+        lane.memoryMb === null ? null : el("div", { class: "tile" }, el("b", { class: "mono" }, megabytes(lane.memoryMb)), el("span", { class: "muted" }, "peak memory"))));
+      if (on === "boost") {
+        out.push(el("div", { class: "label" }, "Compiled by Party"));
+        out.push(said.length
+          ? el("ul", { class: "reports" }, ...said.map((line) => el("li", {}, el("span", { class: line.includes(": compiled ") ? "pill" : "pill grey" }, line.includes(": compiled ") ? "assembly" : "Python"), el("span", { class: "mono" }, line))))
+          : el("p", { class: "muted" }, busy(s) ? "Nothing yet. A module is compiled when the program imports it." : "Nothing: Party found nothing in the project's modules that it could compile."));
+      }
+      out.push(...output(on === "boost" ? { ...lane, stderr: lane.stderr.split("\n").filter((l) => !l.startsWith("[party] ")).join("\n") } : lane));
+    } else if (s.build && s.build.ok) {
       out.push(el("div", { class: "tiles" },
         el("div", { class: "tile" }, el("b", { class: "mono" }, seconds(lane.seconds)), el("span", { class: "muted" }, status)),
         el("div", { class: "tile" }, el("b", { class: "mono" }, seconds(s.build.seconds)), el("span", { class: "muted" }, "to build")),
@@ -123,6 +140,8 @@
     }
     return out;
   }
+
+  const onWords = { party: "a Party build", boost: "Python, with Party for its modules", python: "Python alone" };
 
   // ---- the Race tool ----------------------------------------------------
 

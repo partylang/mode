@@ -13,13 +13,13 @@ import { Interpreter } from "./python";
 const PARTY_SOURCE = "git+https://github.com/partylang/party.git";
 const ASSEMBLY = "party-assembly";
 
-export function activate(context: vscode.ExtensionContext): { session: () => unknown } {
+export function activate(context: vscode.ExtensionContext): { session: () => unknown; remember: (file: vscode.Uri, saved: { args: string; on?: "party" | "boost" | "python" }) => Promise<void> } {
   const subs = context.subscriptions;
   const probe = context.asAbsolutePath(path.join("python", "mode_probe.py"));
   const interpreter = new Interpreter(probe, subs);
   const analyses = new Analyses(probe, interpreter, subs);
   const badges = new Badges(analyses, subs);
-  const panel = new Panel(context.extensionUri, interpreter, (uri) => analyses.of(uri));
+  const panel = new Panel(context.extensionUri, interpreter, (uri) => analyses.of(uri), context.workspaceState);
   const packages = new Packages(interpreter, (uri) => analyses.of(uri));
   const disco = new Disco(context.asAbsolutePath(path.join("python", "disco_kernel.py")), interpreter);
   const listing = new Listing(interpreter);
@@ -53,6 +53,7 @@ export function activate(context: vscode.ExtensionContext): { session: () => unk
     vscode.commands.registerCommand("partyMode.run", () => panel.start("run")),
     vscode.commands.registerCommand("partyMode.race", () => panel.start("race")),
     vscode.commands.registerCommand("partyMode.stop", () => panel.stop()),
+    vscode.commands.registerCommand("partyMode.configure", () => panel.configure()),
     vscode.commands.registerCommand("partyMode.shareCard", () => panel.requestCard()),
     vscode.commands.registerCommand("partyMode.installPackage", (row) => packages.install(row)),
     vscode.commands.registerCommand("partyMode.refresh", () => interpreter.reset()),
@@ -82,7 +83,7 @@ export function activate(context: vscode.ExtensionContext): { session: () => unk
 
   void panel.follow(vscode.window.activeTextEditor);
   packages.follow(vscode.window.activeTextEditor);
-  return { session: () => panel.current() };
+  return { session: () => panel.current(), remember: (file: vscode.Uri, saved: { args: string; on?: "party" | "boost" | "python" }) => panel.remember(file, saved) };
 }
 
 export function deactivate(): void {
