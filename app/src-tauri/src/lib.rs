@@ -58,9 +58,13 @@ fn engine_file(app: &AppHandle, name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/python").join(name)
 }
 
-/// A Party checkout to use when Party is not installed in the Python: the
+/// The copy of Party inside the app (set once, when the app starts).
+static BUNDLED_PARTY: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
+/// The folder that holds the `party` package to put on PYTHONPATH: the
 /// setting, else PARTY_MODE_PARTY_PATH, else (development builds only) the
-/// `party` folder next to this repository.
+/// `party` checkout next to this repository, else the copy inside the app,
+/// else what Party's own installer put in /usr/local/lib/party.
 fn party_path(settings: &Settings) -> Option<String> {
     if !settings.party_path.trim().is_empty() {
         return Some(settings.party_path.trim().to_string());
@@ -76,7 +80,10 @@ fn party_path(settings: &Settings) -> Option<String> {
             return beside.canonicalize().ok().map(|p| p.to_string_lossy().into_owned());
         }
     }
-    None
+    if let Some(Some(inside)) = BUNDLED_PARTY.get() {
+        return Some(inside.clone());
+    }
+    Path::new("/usr/local/lib/party/party/__init__.py").is_file().then(|| "/usr/local/lib/party".to_string())
 }
 
 fn candidates(state: &App) -> Vec<Python> {
@@ -544,6 +551,11 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(App::default())
+        .setup(|app| {
+            let inside = app.path().resolve("party", tauri::path::BaseDirectory::Resource).ok().filter(|p| p.join("party/__init__.py").is_file());
+            let _ = BUNDLED_PARTY.set(inside.map(|p| p.to_string_lossy().into_owned()));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             pick_folder, launch_folder, open_examples, setup_folder, open_folder, list_files, read_file, write_file, set_settings, environment, analyze, assembly, start, stop,
             pip_install, save_card, disco_run, disco_interrupt, disco_restart,

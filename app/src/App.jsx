@@ -379,7 +379,7 @@ export default function App() {
   return (
     <div className="app" data-hint={hint}>
       <header className="toolbar" data-tauri-drag-region>
-        <img src="/popper.svg" alt="" />
+        <img src="/popper-flat.svg" alt="" />
         <button className="chip-button" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setProjectMenu({ x: r.left, y: r.bottom + 4 }); }} title={root} aria-haspopup="menu">
           <b>{basename(root)}</b><ChevronDown size={13} aria-hidden="true" />
         </button>

@@ -40,7 +40,8 @@
     "category": "DeveloperTool",
     "resources": {
       "resources/python/mode_probe.py": "python/mode_probe.py",
-      "resources/python/disco_kernel.py": "python/disco_kernel.py"
+      "resources/python/disco_kernel.py": "python/disco_kernel.py",
+      "resources/party/": "party/"
     },
     "icon": [
       "icons/32x32.png",

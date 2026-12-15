@@ -1,0 +1,15 @@
+popper.svg, mode-icon.svg, mode-icon-1024.png, icon.png (the full-colour popper, used at 64 px and larger)
+Party popper by Sensa
+Source: https://www.svgrepo.com/svg/434191/party-popper/
+License: PD - https://www.svgrepo.com/page/licensing/#PD
+Author/source link: https://sensa.co/emoji/
+
+popper-flat.svg, popper-mono.svg, mode.svg (the flat popper, used at small sizes)
+Party popper by Twitter, from Twemoji, recoloured to Party's colours; the
+one-colour version is the same shapes in a single colour.
+Source: https://www.svgrepo.com/svg/406848/party-popper
+License: SVG Repo lists it as MIT (https://www.svgrepo.com/page/licensing/#MIT);
+Twemoji itself licenses its graphics under CC-BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). This notice gives the credit
+both ask for.
+Author/source link: https://github.com/twitter/twemoji

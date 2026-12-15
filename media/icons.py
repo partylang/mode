@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Draws Mode's icons from the party popper (popper.svg, public domain, by Sensa).
+The small ones come from the flat popper (popper-flat.svg and popper-mono.svg,
+Twemoji's, recoloured): see ATTRIBUTION.txt.
 
     python3 media/icons.py
 
@@ -38,11 +40,10 @@ def app_icon():
             f'{popper(212, 212, 600)}</svg>\n')
 
 
-MONO = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" '
-        'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
-        '<path d="M2.4 21.6 8 7.2l8.8 8.8z"/><path d="M5.5 13.6c1.2 2.2 2.9 3.9 5 5"/>'
-        '<path d="M13 6.5c.6-1.6.2-2.9-1-4"/><path d="M15.5 9.5c1.8-1.2 3.6-1.3 5.5-.5"/>'
-        '<path d="M17.5 4.5l.01 0"/><path d="M20.5 13.5l.01 0"/><path d="M9.5 3.5l.01 0"/></svg>\n')
+def mono():
+    """The side bar tab: the flat popper (popper-mono.svg, from Twemoji) in one colour."""
+    with open(os.path.join(HERE, "popper-mono.svg"), encoding="utf-8") as f:
+        return f.read()
 
 
 def rasterise(svg_path, png_path, size):
@@ -62,7 +63,7 @@ def main():
     with open(svg, "w") as f:
         f.write(app_icon())
     with open(os.path.join(HERE, "mode.svg"), "w") as f:
-        f.write(MONO)
+        f.write(mono())
     if not os.path.exists(CHROME):
         print("wrote the SVGs; Google Chrome is not installed, so no PNGs")
         return

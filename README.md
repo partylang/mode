@@ -32,6 +32,15 @@ python3 -m venv .venv
 .venv/bin/pip install mlx matplotlib
 ```
 
+## The installer
+
+```
+./osx.sh            # build and sign dist/mode-<version>.pkg; nothing is uploaded
+./osx.sh notarize   # the same, then have Apple notarize it and staple the ticket
+```
+
+The package installs `Mode.app` in `/Applications`. The app carries its own copy of Party, taken from the `party` checkout next to this repository, so it works on a Mac where Party is not installed.
+
 ## The VS Code extension
 
 The same features inside VS Code (and Cursor): badges above each function, a Mode view in the secondary side bar with Run and Race, a Packages view, and Disco as a kernel for `.ipynb` notebooks.

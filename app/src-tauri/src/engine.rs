@@ -26,6 +26,17 @@ pub struct Python {
     pub party_path: Option<String>,
 }
 
+/// When Party runs from inside Mode.app, Python must not write its bytecode
+/// cache next to the source: that would change a signed app. This is where
+/// the cache goes instead; None when Party is somewhere ordinary.
+pub fn cache_outside_the_app(party: &str) -> Option<String> {
+    if !party.contains(".app/Contents/") {
+        return None;
+    }
+    let home = std::env::var("HOME").ok()?;
+    Some(format!("{home}/Library/Caches/org.partylang.mode/pycache"))
+}
+
 impl Python {
     /// The environment a Party or Python process gets: the user's, plus the
     /// Party checkout if one is configured.
@@ -36,6 +47,9 @@ impl Python {
                 _ => party.to_string(),
             };
             cmd.env("PYTHONPATH", value);
+            if let Some(cache) = cache_outside_the_app(party) {
+                cmd.env("PYTHONPYCACHEPREFIX", cache);
+            }
         }
     }
 
