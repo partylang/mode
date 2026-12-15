@@ -39,13 +39,22 @@ python3 -m venv .venv
 ```
 ./osx.sh            # build and sign dist/mode-<version>.pkg; nothing is uploaded
 ./osx.sh notarize   # the same, then have Apple notarize it and staple the ticket
+./osx.sh release    # the same, then publish it as a release of partylang/mode-downloads
 ```
 
 The package installs `Mode.app` in `/Applications`. The app carries its own copy of Party, taken from the `party` checkout next to this repository, so it works on a Mac where Party is not installed.
 
+## Updates
+
+Mode updates itself. It looks at the newest release of [mode-downloads](https://github.com/partylang/mode-downloads) when it starts, every hour, and when its window comes back to the front; "Check for Updates…" in the Mode menu looks at once. A release is downloaded in the background and checked against the public key in `app/src-tauri/tauri.conf.json` (`plugins.updater`). Nothing is installed until you press "Update and restart": then files with changes are saved, a running program is stopped, the app is replaced and started again. macOS asks for a password, because the installer puts the app in `/Applications` as root.
+
+A build without `plugins.updater`, such as one made from a clone, never looks. A development build looks only when it is started with `MODE_UPDATES=1`.
+
+To release: raise the version in `app/src-tauri/tauri.conf.json`, `app/src-tauri/Cargo.toml` and `app/package.json`, then `NOTES="What is new" ./osx.sh release`. It makes the installer, `Mode.app.tar.gz` (the same notarized app), its signature and `latest.json`, and attaches the four to release `v<version>`. The updates are signed with `~/.tauri/mode.key`; a Mode that is installed accepts nothing else, so that key and its password must not be lost.
+
 ## The VS Code extension
 
-The same features inside VS Code (and Cursor): badges above each function, a Mode view in the secondary side bar with Run and Race, a Packages view, and Disco as a kernel for `.ipynb` notebooks.
+The same features inside VS Code (and Cursor): badges above each function, a Mode view in the secondary side bar with Run and Race, run configurations ("Arguments and more…": a file's arguments, and whether it runs as a Party build, on Python with Party for its modules, or on Python alone), a Packages view, and Disco as a kernel for `.ipynb` notebooks. `EXTENSION.md` is its page on the Marketplace.
 
 ```
 npm install
@@ -62,9 +71,11 @@ code --install-extension party-mode-0.1.0.vsix
 | `app/` | The Mode app: Tauri 2, React, CodeMirror |
 | `app/src-tauri/src/engine.rs` | Build, run and race |
 | `app/src-tauri/src/kernel.rs` | Talks to the Disco kernel |
+| `app/src/updater.js`, `app/src/UpdateNotice.jsx` | Mode updating itself |
 | `python/mode_probe.py` | Asks Party what it will compile in a file |
 | `python/disco_kernel.py` | The Disco kernel |
 | `src/`, `media/`, `package.json` | The VS Code extension |
+| `mode-downloads/` | A submodule: the repository whose releases carry the installer and the files Mode updates itself from |
 | `test/` | Tests for the Python and Node engines |
 
 ## Tests

@@ -316,6 +316,14 @@ fn start(kind: String, path: String, args: Option<Vec<String>>, on: Option<engin
     Ok(id)
 }
 
+/// Whether this build of Mode can update itself: see the setup in run().
+#[tauri::command]
+fn updates_on(app: tauri::AppHandle) -> bool {
+    // A development build does not replace itself with a release, unless it is asked to (to try the updater).
+    let wanted = !cfg!(debug_assertions) || std::env::var_os("MODE_UPDATES").is_some();
+    wanted && app.config().plugins.0.contains_key("updater")
+}
+
 /// Opens an address the program printed in the browser. Only this Mac's own
 /// addresses: what a server started here says it listens on.
 #[tauri::command(async)]
@@ -505,6 +513,7 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> 
     };
     let mode = SubmenuBuilder::new(app, "Mode")
         .about(None)
+        .item(&item("check_updates", "Check for Updates…", "")?)
         .separator()
         .item(&item("settings", "Settings…", "CmdOrCtrl+,")?)
         .separator()
@@ -576,14 +585,21 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> 
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
         .manage(App::default())
         .setup(|app| {
+            // Mode updates itself only when the build says where from and gives the key that
+            // releases are signed with (tauri.conf.json, plugins.updater). A build without
+            // them, such as one made from a clone, runs the same and never looks.
+            if updates_on(app.handle().clone()) {
+                app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
             let inside = app.path().resolve("party", tauri::path::BaseDirectory::Resource).ok().filter(|p| p.join("party/__init__.py").is_file());
             let _ = BUNDLED_PARTY.set(inside.map(|p| p.to_string_lossy().into_owned()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            pick_folder, launch_folder, open_examples, setup_folder, open_url, open_folder, list_files, read_file, write_file, set_settings, environment, analyze, assembly, start, stop,
+            pick_folder, launch_folder, open_examples, setup_folder, updates_on, open_url, open_folder, list_files, read_file, write_file, set_settings, environment, analyze, assembly, start, stop,
             pip_install, save_card, disco_run, disco_interrupt, disco_restart,
             terminal::terminal_open, terminal::terminal_write, terminal::terminal_resize, terminal::terminal_read, terminal::terminal_close,
             workspace::search_text, workspace::git_info, workspace::make_folder, workspace::rename_path, workspace::trash_path

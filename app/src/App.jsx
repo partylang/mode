@@ -18,6 +18,8 @@ import Tree, { Menu } from "./Tree.jsx";
 import Welcome from "./Welcome.jsx";
 import { RaceTool, RunTool, saveCard } from "./Tools.jsx";
 import { call, isApp, on } from "./api.js";
+import { useUpdater } from "./updater.js";
+import UpdateNotice from "./UpdateNotice.jsx";
 import { basename, dirname } from "./format.js";
 
 const Terminal = lazy(() => import("./Terminal.jsx"));
@@ -118,6 +120,9 @@ export default function App() {
   const [command, setCommand] = useState(null);      // for the notebook that is open: {path, name, n}
   const [projectMenu, setProjectMenu] = useState(null);
   const [confirm, setConfirm] = useState(null);
+  const upd = useUpdater();
+  const [said, setSaid] = useState("");              // the answer to "Check for Updates…" when there is nothing to install
+  const tabsNow = useRef(tabs); tabsNow.current = tabs;
   const [showSettings, setShowSettings] = useState(false);
   const [terminalEver, setTerminalEver] = useState(false);
   const [error, setError] = useState("");
@@ -146,6 +151,7 @@ export default function App() {
   const analysis = tab ? analyses[tab.path] : null;
   const can = isPython && env && !env.problem;
   const busy = session?.phase === "building" || session?.phase === "running";
+  const busyNow = useRef(busy); busyNow.current = busy;
   const configKey = tab ? root + "\n" + tab.path : null;
   const config = (configKey && configs[configKey]) || {};                      // {args: text, on} as the user set them
   const runOn = config.on || defaultOn(analysis);
@@ -291,6 +297,25 @@ export default function App() {
     try { await call("start", { kind, path: tab.path, args: runArgs, on: kind === "race" ? "party" : runOn }); } catch (e) { setError(String(e)); }
   }
   const stop = () => call("stop");
+
+  // ---- updates of Mode itself ---------------------------------------------
+  /** Before an update is installed and Mode starts again: every file with changes is saved, and the running program is stopped. */
+  upd.before = async () => {
+    for (const t of tabsNow.current.filter((x) => x.dirty)) {
+      if (t.path.endsWith(".ipynb")) setCommand({ path: t.path, name: "save", n: Date.now() });   // the notebook writes itself
+      else if (!(await save(t.path))) throw new Error(`${basename(t.path)} could not be saved`);
+    }
+    for (let i = 0; i < 40 && tabsNow.current.some((x) => x.dirty); i += 1) await new Promise((r) => setTimeout(r, 100));
+    const left = tabsNow.current.filter((x) => x.dirty);
+    if (left.length) throw new Error(`${basename(left[0].path)} could not be saved`);
+    if (busyNow.current) await stop();
+  };
+  const checkUpdates = async () => {
+    setSaid("Looking for a newer Mode…");
+    const answer = await upd.checkNow();
+    setSaid(answer === "none" ? "Mode is up to date." : answer === "off" ? "This build of Mode does not update itself." : answer === "error" ? "Mode could not look for an update. Are you online?" : "");
+  };
+  useEffect(() => { if (!said || said.endsWith("…")) return undefined; const t = setTimeout(() => setSaid(""), 6000); return () => clearTimeout(t); }, [said]);
   const reveal = (line) => tab && setJump({ path: tab.path, line, n: Date.now() });
 
   useEffect(() => {
@@ -351,6 +376,7 @@ export default function App() {
     { id: "toggle_tools", title: "Run and Race Panel", keys: "⌘5", run: () => set({ right: !layout.right }) },
     { id: "share_card", title: "Save a Share Card", run: share, disabled: !done },
     { id: "settings", title: "Settings…", keys: "⌘,", run: () => setShowSettings(true) },
+    { id: "check_updates", title: "Check for Updates…", run: checkUpdates },
     { id: "theme", title: "Theme…", run: () => setShowThemes(true) },
     { id: "learn", title: "Learn Mode (the tour)", run: () => { if (root) setLearn((l) => ({ ...l, on: true, small: false, ...(l.step >= LESSONS.length ? { step: 0, done: [] } : {}) })); else startTour(); } },
     { id: "welcome", title: "Welcome to Mode…", run: () => setFirst(true) },
@@ -592,6 +618,8 @@ export default function App() {
       {learn.on && <Coach learn={learn} set={setLearn} act={tourAct} />}
       {first && <FirstRun theme={theme} onTheme={pickTheme} onTour={startTour} onOpen={() => { onboarded(); pickFolder(); }} close={onboarded} />}
       {showSettings && <SettingsSheet settings={settings} save={saveSettings} close={() => setShowSettings(false)} />}
+      <UpdateNotice upd={upd} unsaved={tabs.filter((t) => t.dirty).length} running={busy} />
+      {said && !(upd.update && upd.dismissed !== upd.update.version) && <div className="update said" role="status"><span>{said}</span><button className="icon" aria-label="Close" onClick={() => setSaid("")}><X size={16} aria-hidden="true" /></button></div>}
     </div>
   );
 }

@@ -1,12 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window may call Mode's own commands, listen to its events, and be dragged by its toolbar. Nothing else: no shell plugin, no file system plugin, no network.",
+  "description": "The main window may call Mode's own commands, listen to its events, and be dragged by its toolbar. It may also ask for an update of Mode, install it and restart the app. Nothing else: no shell plugin, no file system plugin.",
   "windows": [
     "main"
   ],
   "permissions": [
     "core:default",
-    "core:window:allow-start-dragging"
+    "core:window:allow-start-dragging",
+    "updater:default",
+    "process:allow-restart"
   ]
 }
