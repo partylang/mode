@@ -19,28 +19,51 @@ function Tile({ big, small, bad, mono }) {
   return <div className={"tile" + (bad ? " bad" : "")}><b className={mono ? "mono" : ""}>{big}</b><span>{small}</span></div>;
 }
 
-export function RunTool({ session, can, onRun, onStop }) {
+const ON_WORDS = { party: "a Party build", boost: "Python, with Party for its modules", python: "Python alone" };
+// an address a server says it listens on: this Mac only
+const LOCAL = /https?:\/\/(?:127\.0\.0\.1|localhost|0\.0\.0\.0|\[::1\])(?::\d+)?(?:\/[^\s"'<>)\]]*)?/;
+
+export function RunTool({ session, can, onRun, onStop, config, onConfig }) {
   const s = session?.kind === "run" ? session : null;
-  const words = { running: "running", finished: "finished", timeout: "stopped: it ran too long", stopped: "stopped", waiting: "" };
+  const words = { running: "running", finished: "finished", failed: "", timeout: "stopped: it ran too long", stopped: "stopped", waiting: "" };
+  const text = s?.party.stdout || "";
+  // what Party compiled while the program ran: one line per module, from Party's own party/boost.py
+  const reports = s?.on === "boost" ? [...new Set(text.split("\n").filter((l) => l.startsWith("[party] ")).map((l) => l.slice(8)))] : [];
+  const address = text.match(LOCAL)?.[0];
   return (
     <div className="tool">
       <div className="row">
-        {busy(s) ? <button className="secondary" onClick={onStop}>Stop</button> : <button className="primary" disabled={!can} onClick={onRun}>Run with Party</button>}
+        {busy(s) ? <button className="primary stop" onClick={onStop}>Stop</button> : <button className="primary" disabled={!can} onClick={onRun}>Run</button>}
+        <button className="secondary" onClick={onConfig} disabled={!can}>Arguments and more…</button>
       </div>
-      {!s && <p className="muted">Builds the file with Party and runs the binary.</p>}
+      {config && <p className="muted run-how">On {ON_WORDS[config.on]}{config.args.length ? <>, with <code className="mono">{config.args.join(" ")}</code></> : ", with no arguments"}.</p>}
       {s?.phase === "building" && <p>Building…</p>}
       {s?.phase === "failed" && (<><div className="label">Party could not build this file</div><pre className="err">{s.error}</pre></>)}
-      {s?.build?.ok && (
+      {s && s.phase !== "building" && s.phase !== "failed" && (
         <>
           <div className="tiles">
-            <Tile mono big={seconds(s.party.seconds)} small={s.party.status === "failed" ? `ended with exit code ${s.party.exit}` : words[s.party.status]} />
-            <Tile mono big={seconds(s.build.seconds)} small="to build" />
-            <Tile big={s.build.hybrid ? "CPython" : "assembly"} small={how(s.build)} />
-            <Tile mono big={megabytes(s.party.memoryMb)} small="peak memory" />
+            <Tile mono big={seconds(s.party.seconds)} small={s.party.status === "failed" ? `ended with exit code ${s.party.exit ?? "?"}` : words[s.party.status]} bad={s.party.status === "failed"} />
+            {s.build?.ok ? <Tile mono big={seconds(s.build.seconds)} small="to build" /> : <Tile big={s.on === "boost" ? "Boosted" : "Python"} small={s.on === "boost" ? "Party compiles modules as they load" : "without Party"} />}
+            {s.build?.ok && <Tile big={s.build.hybrid ? "CPython" : "assembly"} small={how(s.build)} />}
+            {(s.party.memoryMb !== null && s.party.memoryMb !== undefined) && <Tile mono big={megabytes(s.party.memoryMb)} small="peak memory" />}
           </div>
+          {address && <button className="secondary open-url" onClick={() => call("open_url", { url: address }).catch(() => {})} title="Open it in your browser">Open {address.replace(/^https?:\/\//, "").replace(/\/$/, "")}</button>}
+          {s.on === "boost" && (
+            <div>
+              <div className="label">Compiled by Party</div>
+              {reports.length === 0
+                ? <p className="muted">{busy(s) ? "Nothing yet. A module is compiled when the program imports it." : "Nothing: Party found no function in the project's modules that it could compile."}</p>
+                : <ul className="reports">{reports.map((r) => <li key={r}><span className="pill">assembly</span><span>{r}</span></li>)}</ul>}
+            </div>
+          )}
+          {s.build?.ok && s.build.hybrid && s.build.compiled.length === 0 && s.on === "party" && !busy(s) && (
+            <div className="notice"><span>Party compiled nothing in this file, so the build ran it on CPython. If the work is in modules it imports, run it on Python with Party for its modules.</span>
+              <div><button className="link" onClick={onConfig}>Arguments and more…</button></div></div>
+          )}
           <Output lane={s.party} />
         </>
       )}
+      {!s && <p className="muted">Output shows up here and in the Output window below.</p>}
     </div>
   );
 }

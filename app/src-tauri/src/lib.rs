@@ -285,23 +285,49 @@ fn assembly(path: String, app: AppHandle, state: State<App>) -> Answer<engine::A
 
 /// Builds and runs (or races) a file. Progress arrives as "session" events; the answer is the run's id.
 #[tauri::command(async)]
-fn start(kind: String, path: String, app: AppHandle, state: State<App>) -> Answer<u64> {
+fn start(kind: String, path: String, args: Option<Vec<String>>, on: Option<engine::On>, app: AppHandle, state: State<App>) -> Answer<u64> {
     let file = inside(&state, &path)?;
-    let python = ready_python(&app, &state)?;
-    let kind = if kind == "race" { Kind::Race } else { Kind::Run };
-    let timeout = state.settings.lock().unwrap().timeout_seconds.filter(|s| *s > 0.0).unwrap_or(60.0);
+    let on = on.unwrap_or_default();
+    let race = kind == "race";
+    // Party has to be there to build and to boost; a run on Python alone only needs a Python.
+    let python = if race || on != engine::On::Python { ready_python(&app, &state)? } else { find_python(&app, &state).0 };
+    let args = args.unwrap_or_default();
+    if args.len() > 200 || args.iter().any(|a| a.contains('\0')) {
+        return Err("those are not arguments a program can be given".into());
+    }
+    let spec = engine::Spec {
+        args,
+        on,
+        // a race is stopped when it takes too long; a run goes on until it ends or is stopped (a server never ends)
+        timeout: race.then(|| state.settings.lock().unwrap().timeout_seconds.filter(|s| *s > 0.0).unwrap_or(60.0)),
+        root: state.root.lock().unwrap().clone(),
+    };
     if let Some(old) = state.stop.lock().unwrap().take() {
         old.store(true, Ordering::SeqCst);
     }
     let id = state.runs.fetch_add(1, Ordering::SeqCst) + 1;
     let window = app.clone();
-    let handle = engine::launch(kind, python, file, timeout, move |session| {
+    let handle = engine::launch_with(if race { Kind::Race } else { Kind::Run }, python, file, spec, move |session| {
         let mut message = serde_json::to_value(session).unwrap_or(Value::Null);
         message["id"] = json!(id);
         let _ = window.emit("session", message);
     });
     *state.stop.lock().unwrap() = Some(handle.stopper());
     Ok(id)
+}
+
+/// Opens an address the program printed in the browser. Only this Mac's own
+/// addresses: what a server started here says it listens on.
+#[tauri::command(async)]
+fn open_url(url: String) -> Answer<()> {
+    let rest = url.strip_prefix("http://").or_else(|| url.strip_prefix("https://")).ok_or("not a web address")?;
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let name = host.rsplit_once(':').map_or(host, |(name, port)| if port.chars().all(|c| c.is_ascii_digit()) { name } else { host });
+    if !matches!(name, "127.0.0.1" | "localhost" | "[::1]" | "0.0.0.0") || url.chars().any(|c| c.is_control() || c == ' ') {
+        return Err(format!("{url} is not an address on this Mac"));
+    }
+    std::process::Command::new("/usr/bin/open").arg(url.replace("0.0.0.0", "127.0.0.1")).status().map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -557,7 +583,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            pick_folder, launch_folder, open_examples, setup_folder, open_folder, list_files, read_file, write_file, set_settings, environment, analyze, assembly, start, stop,
+            pick_folder, launch_folder, open_examples, setup_folder, open_url, open_folder, list_files, read_file, write_file, set_settings, environment, analyze, assembly, start, stop,
             pip_install, save_card, disco_run, disco_interrupt, disco_restart,
             terminal::terminal_open, terminal::terminal_write, terminal::terminal_resize, terminal::terminal_read, terminal::terminal_close,
             workspace::search_text, workspace::git_info, workspace::make_folder, workspace::rename_path, workspace::trash_path

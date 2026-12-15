@@ -16,8 +16,7 @@ fn copy_engine() {
         } else if !to.join(name).is_file() {
             panic!("{} is missing and there is no earlier copy of it", source.display());
         }
-    }
-}
+    }}
 
 /// Party itself is Python source (MIT). The app carries a copy, so that Mode
 /// works on a Mac where Party is not installed anywhere. It is taken from the

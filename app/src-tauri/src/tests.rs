@@ -244,3 +244,61 @@ fn closing_a_terminal_ends_the_shell_and_the_program_in_front() {
     assert!(events.recv_timeout(Duration::from_secs(1)).is_err(), "a closed terminal reports nothing more");
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+// ---- run configurations -----------------------------------------------------------
+
+fn project() -> PathBuf {
+    repo().join("test/fixtures/project")
+}
+fn spec(on: On, args: &[&str]) -> Spec {
+    Spec { args: args.iter().map(|a| a.to_string()).collect(), on, timeout: None, root: Some(project()) }
+}
+
+#[test]
+fn a_run_takes_arguments_and_keeps_both_streams_in_order() {
+    let s = launch_with(Kind::Run, python(), project().join("serve.py"), spec(On::Python, &["one", "two words", "--flag=3"]), |_| {}).join();
+    assert_eq!(s.phase, Phase::Done, "{s:?}");
+    assert_eq!(s.on, On::Python);
+    assert!(s.build.is_none(), "a run on Python builds nothing");
+    assert_eq!(s.party.exit, Some(0));
+    // stderr arrives inside the one text, between the lines of stdout that were written around it
+    assert_eq!(s.party.stdout, "args: ['one', 'two words', '--flag=3']\nto stderr\nbusiest: 307 guarded: False\n");
+    assert_eq!(s.party.stderr, "");
+}
+
+#[test]
+fn a_boosted_run_compiles_the_modules_of_the_project() {
+    let s = launch_with(Kind::Run, python(), project().join("serve.py"), spec(On::Boost, &[]), |_| {}).join();
+    assert_eq!(s.phase, Phase::Done, "{s:?}");
+    assert_eq!(s.on, On::Boost);
+    assert!(s.party.stdout.contains("busiest: 307 guarded: True"), "{}", s.party.stdout);
+    let report = s.party.stdout.lines().find(|l| l.starts_with("[party] ")).unwrap_or_else(|| panic!("no report from Party in:\n{}", s.party.stdout));
+    assert!(report.starts_with("[party] shop/pricing.py: compiled ") && report.contains("busiest") && report.contains("collatz"), "{report}");
+}
+
+#[test]
+fn a_run_on_a_party_build_takes_arguments_too() {
+    let s = launch_with(Kind::Run, python(), project().join("serve.py"), spec(On::Party, &["a", "b"]), |_| {}).join();
+    assert_eq!(s.phase, Phase::Done, "{s:?}");
+    assert!(s.build.as_ref().is_some_and(|b| b.ok));
+    assert!(s.party.stdout.contains("args: ['a', 'b']"), "{}", s.party.stdout);
+    assert!(s.party.stdout.contains("busiest: 307"), "{}", s.party.stdout);
+}
+
+#[test]
+fn a_run_goes_on_until_it_is_stopped() {
+    let (tell, told) = mpsc::channel();
+    let handle = launch_with(Kind::Run, python(), project().join("serve.py"), spec(On::Boost, &["forever"]), move |s| {
+        if s.party.stdout.contains("listening at") {
+            let _ = tell.send(s.party.stdout.clone());
+        }
+    });
+    // it says where it listens while it is still running: the text comes as it is written
+    let seen = told.recv_timeout(Duration::from_secs(60)).expect("the program never said it was listening");
+    assert!(seen.contains("http://127.0.0.1:8123/"));
+    std::thread::sleep(Duration::from_millis(1200));     // longer than any old one-second limit would have allowed a test to notice
+    handle.stop();
+    let s = handle.join();
+    assert_eq!(s.phase, Phase::Stopped);
+    assert_eq!(s.party.status, LaneStatus::Stopped);
+}

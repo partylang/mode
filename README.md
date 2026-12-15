@@ -4,6 +4,8 @@ The editor for [Party](https://github.com/partylang/party), the compiler that tu
 
 - **Badges** on every function: compiled to assembly, or left to CPython, with the reason.
 - **Run** builds the file with Party and runs the binary.
+- **Run configurations**: each file keeps its arguments and what it runs on. A run goes on until the program ends or you stop it, so servers work, and an address the program prints (`http://127.0.0.1:8000/`) gets an Open button.
+- **Party for a whole project**: "Python, with Party for its modules" runs your program on your Python through Party's `python -m party.boost`, which compiles what it can of the project's own modules as they are imported, in the program and in every process it starts. A Django view that spent 1.8 s in a plain-Python loop answered in 0.07 s this way. Nothing outside the project is touched.
 - **Race** runs Party and CPython side by side and shows the speedup, whether the outputs match, and memory.
 - **Disco** is the notebook. Cells run on your Python; Party compiles the functions that loop or recurse. `race(fn, args)` in a cell times a compiled function against plain Python. MLX, PyTorch, NumPy and matplotlib work as they do in any notebook.
 - **An IDE around it**, laid out like PyCharm: a project tree with git's colours, Search Everywhere (Cmd+P, or Shift twice), Find in Files, a terminal in the folder's virtual environment, tool windows you can resize and hide, a menu bar with shortcuts, and a status bar.

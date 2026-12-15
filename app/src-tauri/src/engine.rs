@@ -3,7 +3,7 @@
 //! `mode/src/core.ts`, with the same meaning for every field. The tests in
 //! `tests.rs` run this on the fixtures with a real Python and a real Party.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::io::Read;
 use std::os::unix::process::CommandExt;
@@ -374,6 +374,31 @@ pub enum Kind {
     Race,
 }
 
+/// What a run runs on. A race is always a Party build against CPython.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum On {
+    /// Build the file with Party and run the binary.
+    #[default]
+    Party,
+    /// Run the file on Python; Party compiles what it can of the project's modules as they are imported.
+    Boost,
+    /// Run the file on Python, without Party.
+    Python,
+}
+
+/// How to run a file: a run configuration.
+#[derive(Clone, Debug, Default)]
+pub struct Spec {
+    /// The program's arguments, one string each: never a shell line.
+    pub args: Vec<String>,
+    pub on: On,
+    /// Seconds after which the programs are stopped; None lets them run until they end or are stopped.
+    pub timeout: Option<f64>,
+    /// The project: the modules under it are the ones a boosted run compiles.
+    pub root: Option<PathBuf>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Phase {
@@ -388,6 +413,9 @@ pub enum Phase {
 #[serde(rename_all = "camelCase")]
 pub struct Session {
     pub kind: Kind,
+    /// How the run was asked for: on a Party build, on Python with Party for the modules it imports, or on Python alone.
+    pub on: On,
+    pub args: Vec<String>,
     pub file: String,
     pub phase: Phase,
     pub build: Option<Build>,
@@ -419,7 +447,12 @@ pub fn split_time_report(stderr: &str) -> (String, Option<f64>) {
             }
         }
     }
-    (lines[..at].join("\n"), memory)
+    // what the program wrote ended with the newline that the report's first line came after
+    let mut text = lines[..at].join("\n");
+    if at > 0 {
+        text.push('\n');
+    }
+    (text, memory)
 }
 
 /// Text of what has arrived so far. While the program still runs, a character
@@ -452,10 +485,15 @@ struct Running {
     readers: Arc<Mutex<u8>>, // how many of the two pipes are still open
     ended: Option<LaneStatus>,
     measured: bool,
+    /// stderr goes down the same pipe as stdout, so the two stay in the order they were written.
+    merged: bool,
     finished: bool,
 }
 
-fn pump<R: Read + Send + 'static>(mut from: R, into: Arc<Mutex<Vec<u8>>>, open: Arc<Mutex<u8>>) {
+/// Reads a pipe to its end. `tail` keeps the newest output when there is too
+/// much (a server that logs for hours); otherwise the first LIMIT_OUTPUT bytes
+/// are kept, so that the two lanes of a race are cut at the same place.
+fn pump<R: Read + Send + 'static>(mut from: R, into: Arc<Mutex<Vec<u8>>>, open: Arc<Mutex<u8>>, tail: bool) {
     thread::spawn(move || {
         let mut chunk = [0u8; 16384];
         loop {
@@ -463,7 +501,15 @@ fn pump<R: Read + Send + 'static>(mut from: R, into: Arc<Mutex<Vec<u8>>>, open: 
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
                     let mut all = into.lock().unwrap();
-                    if all.len() < LIMIT_OUTPUT {
+                    if tail {
+                        all.extend_from_slice(&chunk[..n]);
+                        if all.len() > LIMIT_OUTPUT {
+                            // drop the oldest half, from the start of a line
+                            let cut = all.len() - LIMIT_OUTPUT / 2;
+                            let cut = all[cut..].iter().position(|b| *b == b'\n').map_or(cut, |i| cut + i + 1);
+                            all.drain(..cut);
+                        }
+                    } else if all.len() < LIMIT_OUTPUT {
                         all.extend_from_slice(&chunk[..n]);
                     }
                 }
@@ -473,7 +519,23 @@ fn pump<R: Read + Send + 'static>(mut from: R, into: Arc<Mutex<Vec<u8>>>, open: 
     });
 }
 
-fn start(program: &Path, args: &[&Path], cwd: &Path, python: &Python, lane: &mut Lane) -> Option<Running> {
+/// One pipe whose write end can be given to a child as both stdout and stderr.
+fn one_pipe() -> std::io::Result<(std::fs::File, std::fs::File)> {
+    use std::os::fd::FromRawFd;
+    let mut ends = [0i32; 2];
+    if unsafe { libc::pipe(ends.as_mut_ptr()) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    for end in ends {
+        unsafe { libc::fcntl(end, libc::F_SETFD, libc::FD_CLOEXEC) };       // only the copies made for the child reach it
+    }
+    Ok(unsafe { (std::fs::File::from_raw_fd(ends[0]), std::fs::File::from_raw_fd(ends[1])) })
+}
+
+/// Starts a program for a lane. `env` is added to what Mode gives every
+/// Python. With `merged`, stderr and stdout arrive as one text, in order, in
+/// `lane.stdout`, and only the newest output is kept.
+fn start(program: &Path, args: &[String], cwd: &Path, python: &Python, lane: &mut Lane, env: &[(String, String)], merged: bool) -> Option<Running> {
     let measured = cfg!(target_os = "macos") && Path::new("/usr/bin/time").is_file();
     let mut cmd = if measured {
         let mut c = Command::new("/usr/bin/time");
@@ -484,10 +546,30 @@ fn start(program: &Path, args: &[&Path], cwd: &Path, python: &Python, lane: &mut
     };
     cmd.args(args).current_dir(cwd);
     python.apply_env(&mut cmd);
+    for (key, value) in env {
+        cmd.env(key, value);
+    }
     // A group of its own, so that stopping reaches the program behind /usr/bin/time too.
-    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0);
+    cmd.stdin(Stdio::null()).process_group(0);
+    let mut both = None;
+    if merged {
+        match one_pipe().and_then(|(read, write)| Ok((read, write.try_clone()?, write))) {
+            Ok((read, out, err)) => {
+                cmd.stdout(Stdio::from(out)).stderr(Stdio::from(err));
+                both = Some(read);
+            }
+            Err(_) => {
+                cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+            }
+        }
+    } else {
+        cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    }
+    let merged = both.is_some();
     let began = Instant::now();
-    let mut child = match cmd.spawn() {
+    let spawned = cmd.spawn();
+    drop(cmd);      // with it go this side's copies of the pipe's write end, or the pipe would never end
+    let mut child = match spawned {
         Ok(child) => child,
         Err(e) => {
             lane.status = LaneStatus::Failed;
@@ -502,13 +584,19 @@ fn start(program: &Path, args: &[&Path], cwd: &Path, python: &Python, lane: &mut
         out: Arc::default(),
         err: Arc::default(),
         exited: Arc::default(),
-        readers: Arc::new(Mutex::new(2)),
+        readers: Arc::new(Mutex::new(if merged { 1 } else { 2 })),
         ended: None,
         measured,
+        merged,
         finished: false,
     };
-    pump(child.stdout.take().unwrap(), running.out.clone(), running.readers.clone());
-    pump(child.stderr.take().unwrap(), running.err.clone(), running.readers.clone());
+    match both {
+        Some(read) => pump(read, running.out.clone(), running.readers.clone(), true),
+        None => {
+            pump(child.stdout.take().unwrap(), running.out.clone(), running.readers.clone(), false);
+            pump(child.stderr.take().unwrap(), running.err.clone(), running.readers.clone(), false);
+        }
+    }
     let exited = running.exited.clone();
     thread::spawn(move || {
         let status = child.wait().ok();
@@ -535,20 +623,25 @@ impl Running {
         let drained = *self.readers.lock().unwrap() == 0;
         // A program that left something running which still holds the pipes: do not wait for that for ever.
         let over = exited.is_some_and(|(at, _)| drained || at.elapsed() > Duration::from_millis(500));
-        lane.stdout = decode(&self.out.lock().unwrap(), over);
+        let stdout = decode(&self.out.lock().unwrap(), over);
         let stderr = decode(&self.err.lock().unwrap(), over);
+        // The report of /usr/bin/time ends stderr, which with `merged` is the same text as stdout: never show it.
+        let (with_report, other) = if self.merged { (stdout, String::new()) } else { (stderr, stdout) };
+        let (text, memory) = if self.measured { split_time_report(&with_report) } else { (with_report, None) };
+        if self.merged {
+            lane.stdout = text;
+        } else {
+            lane.stdout = other;
+            lane.stderr = text;
+        }
         if !over {
             lane.seconds = exited.map_or(self.began.elapsed(), |(at, _)| at - self.began).as_secs_f64();
-            // The report of /usr/bin/time may already be there: never show it.
-            lane.stderr = if self.measured { split_time_report(&stderr).0 } else { stderr };
             return false;
         }
         let (at, code) = exited.unwrap();
         kill_group(self.pid);
         lane.seconds = (at - self.began).as_secs_f64();
         lane.exit = code;
-        let (text, memory) = if self.measured { split_time_report(&stderr) } else { (stderr, None) };
-        lane.stderr = text;
         lane.memory_mb = memory;
         lane.status = self.ended.unwrap_or(if code == Some(0) { LaneStatus::Finished } else { LaneStatus::Failed });
         self.finished = true;
@@ -585,13 +678,26 @@ pub fn launch<F>(kind: Kind, python: Python, file: PathBuf, timeout_seconds: f64
 where
     F: Fn(&Session) + Send + 'static,
 {
+    launch_with(kind, python, file, Spec { timeout: Some(timeout_seconds), ..Spec::default() }, changed)
+}
+
+/// `launch` with a run configuration: arguments for the program, what a run
+/// runs on, and whether it is ever stopped for taking too long. A run's
+/// stdout and stderr come as one text in `party.stdout`.
+pub fn launch_with<F>(kind: Kind, python: Python, file: PathBuf, spec: Spec, changed: F) -> Handle
+where
+    F: Fn(&Session) + Send + 'static,
+{
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = stop.clone();
     let thread = thread::spawn(move || {
+        let on = if kind == Kind::Race { On::Party } else { spec.on };
         let mut session = Session {
             kind,
+            on,
+            args: spec.args.clone(),
             file: file.to_string_lossy().into_owned(),
-            phase: Phase::Building,
+            phase: if on == On::Party { Phase::Building } else { Phase::Running },
             build: None,
             party: Lane::default(),
             cpython: Lane::default(),
@@ -600,38 +706,67 @@ where
             error: None,
         };
         changed(&session);
-        let built = build(&python, &file, Some(&stopped));
-        session.build = Some(built.clone());
-        if stopped.load(Ordering::SeqCst) {
-            session.phase = Phase::Stopped;
-            changed(&session);
-            return session;
-        }
-        if !built.ok {
-            session.phase = Phase::Failed;
-            session.error = Some(if built.notes.is_empty() { "Party could not build this file.".into() } else { built.notes });
-            changed(&session);
-            return session;
-        }
         let cwd = file.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
-        let timeout = Duration::from_secs_f64(timeout_seconds.max(0.05));
-        session.phase = Phase::Running;
-        let mut party = start(Path::new(&built.binary), &[], &cwd, &python, &mut session.party);
+        let timeout = spec.timeout.map(|seconds| Duration::from_secs_f64(seconds.max(0.05)));
+        let run = kind == Kind::Run;
+        // A run shows what the program writes as it writes it; in a race Python keeps its own buffering, as it would in a terminal pipe.
+        let env: Vec<(String, String)> = if run { vec![("PYTHONUNBUFFERED".into(), "1".into())] } else { Vec::new() };
+        let mut party;
+        if on == On::Party {
+            let built = build(&python, &file, Some(&stopped));
+            session.build = Some(built.clone());
+            if stopped.load(Ordering::SeqCst) {
+                session.phase = Phase::Stopped;
+                changed(&session);
+                return session;
+            }
+            if !built.ok {
+                session.phase = Phase::Failed;
+                session.error = Some(if built.notes.is_empty() { "Party could not build this file.".into() } else { built.notes });
+                changed(&session);
+                return session;
+            }
+            session.phase = Phase::Running;
+            party = start(Path::new(&built.binary), &spec.args, &cwd, &python, &mut session.party, &env, run);
+        } else {
+            // Boosted: `python -m party.boost --root PROJECT file args`. Party's own module does the rest: it compiles
+            // the project's modules as they are imported, in this process and in every Python the program starts.
+            let mut args = Vec::new();
+            if on == On::Boost {
+                args.extend(["-m".to_string(), "party.boost".to_string()]);
+                if let Some(root) = &spec.root {
+                    args.extend(["--root".to_string(), root.to_string_lossy().into_owned()]);
+                }
+            }
+            args.push(file.to_string_lossy().into_owned());
+            args.extend(spec.args.iter().cloned());
+            // On Python alone, Party stays off the path: the program runs as it would outside Mode.
+            let plain = Python { path: python.path.clone(), party_path: None };
+            party = start(Path::new(&python.path), &args, &cwd, if on == On::Python { &plain } else { &python }, &mut session.party, &env, true);
+        }
         let mut cpython = match kind {
-            Kind::Race => start(Path::new(&python.path), &[&file], &cwd, &python, &mut session.cpython),
+            Kind::Race => {
+                let mut args = vec![file.to_string_lossy().into_owned()];
+                args.extend(spec.args.iter().cloned());
+                start(Path::new(&python.path), &args, &cwd, &python, &mut session.cpython, &env, false)
+            }
             Kind::Run => None,
         };
         changed(&session);
+        let began = Instant::now();
         let mut told = Instant::now();
+        let mut shown = (0usize, 0usize);
         loop {
-            thread::sleep(Duration::from_millis(2));
+            // quick at first, for short programs and close races; easier on the machine once something has run for a while
+            let long = began.elapsed() > Duration::from_secs(10);
+            thread::sleep(Duration::from_millis(if long { 25 } else { 2 }));
             let stop_now = stopped.load(Ordering::SeqCst);
             let mut all_over = true;
             for (running, lane) in [(&mut party, &mut session.party), (&mut cpython, &mut session.cpython)] {
                 let Some(running) = running else { continue };
                 if stop_now {
                     running.kill(LaneStatus::Stopped);
-                } else if running.began.elapsed() > timeout {
+                } else if timeout.is_some_and(|limit| running.began.elapsed() > limit) {
                     running.kill(LaneStatus::Timeout);
                 }
                 let before = lane.status;
@@ -644,8 +779,12 @@ where
             if all_over {
                 break;
             }
-            if told.elapsed() >= Duration::from_millis(50) {
+            // twenty times a second at first; later, when there is something new, and once a second for the clock
+            let now = (session.party.stdout.len() + session.party.stderr.len(), session.cpython.stdout.len() + session.cpython.stderr.len());
+            let due = if !long { Duration::from_millis(50) } else if now != shown { Duration::from_millis(200) } else { Duration::from_secs(1) };
+            if told.elapsed() >= due {
                 told = Instant::now();
+                shown = now;
                 changed(&session);
             }
         }

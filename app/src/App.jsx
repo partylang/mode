@@ -12,6 +12,7 @@ import { Coach, LESSONS } from "./Learn.jsx";
 import ThemeSheet from "./Themes.jsx";
 import { applyTheme, AUTO, themeOf, watchSystem } from "./themes.js";
 import Palette from "./Palette.jsx";
+import RunConfig, { defaultOn, parseArgs } from "./RunConfig.jsx";
 import StatusBar from "./StatusBar.jsx";
 import Tree, { Menu } from "./Tree.jsx";
 import Welcome from "./Welcome.jsx";
@@ -38,7 +39,7 @@ function SettingsSheet({ settings, save, close }) {
         <h2>Settings</h2>
         {field("pythonPath", "Python", "The Python that Party builds with. Empty: .venv in the folder, then python3. Party needs 3.12 or newer.", "/path/to/python")}
         {field("partyPath", "Party checkout", "A folder that holds the party package, when Party is not installed in that Python.", "/path/to/party")}
-        {field("timeoutSeconds", "Timeout", "Seconds after which a run or a race is stopped.", "60")}
+        {field("timeoutSeconds", "Race timeout", "Seconds after which a race is stopped. A run goes on until it ends or you stop it.", "60")}
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <button className="secondary" onClick={close}>Cancel</button>
           <button className="primary" onClick={() => save({ ...draft, timeoutSeconds: Number(draft.timeoutSeconds) || null })}>Save</button>
@@ -93,6 +94,8 @@ export default function App() {
   const [showThemes, setShowThemes] = useState(false);
   const [learn, setLearn] = useState(() => ({ on: false, step: 0, done: [], small: false, ...stored("mode.learn", {}) }));
   const [first, setFirst] = useState(() => !stored("mode.onboarded", false));
+  const [configs, setConfigs] = useState(() => stored("mode.run", {}));       // run configurations, by folder and file
+  const [showConfig, setShowConfig] = useState(null);                          // where the popover hangs: {right, top}
   const [settings, setSettings] = useState(() => stored("mode.settings", { pythonPath: "", partyPath: "", timeoutSeconds: null }));
   const [recents, setRecents] = useState(() => stored("mode.recents", []));
   const [layout, setLayout] = useState(() => ({ left: "project", leftWidth: 260, right: true, rightWidth: 340, bottom: null, bottomHeight: 260, ...stored("mode.layout", {}) }));
@@ -119,6 +122,7 @@ export default function App() {
   const [terminalEver, setTerminalEver] = useState(false);
   const [error, setError] = useState("");
   const texts = useRef({});
+  const pane = useRef(null);
   const saved = useRef({});             // what is on disk, to know whether a tab has changes
 
   useEffect(() => {
@@ -126,6 +130,7 @@ export default function App() {
     return theme === AUTO ? watchSystem(() => setLook(applyTheme(AUTO).id)) : undefined;
   }, [theme]);
   useEffect(() => { keep("mode.learn", learn); }, [learn]);
+  useEffect(() => { keep("mode.run", configs); }, [configs]);
   /** Tells the tour that something happened; if it is what the current step waits for, the step is done. */
   const note = useCallback((name) => setLearn((l) => {
     const lesson = LESSONS[l.step];
@@ -141,6 +146,10 @@ export default function App() {
   const analysis = tab ? analyses[tab.path] : null;
   const can = isPython && env && !env.problem;
   const busy = session?.phase === "building" || session?.phase === "running";
+  const configKey = tab ? root + "\n" + tab.path : null;
+  const config = (configKey && configs[configKey]) || {};                      // {args: text, on} as the user set them
+  const runOn = config.on || defaultOn(analysis);
+  const runArgs = parseArgs(config.args || "").args;
   const bottom = layout.bottom;
   const set = (change) => setLayout((old) => ({ ...old, ...change }));
   const showBottom = useCallback((name) => { if (name === "terminal") setTerminalEver(true); setLayout((old) => ({ ...old, bottom: name })); }, []);
@@ -279,7 +288,7 @@ export default function App() {
       if (a && !a.race.safe) { setSession(null); return; }   // the panel lists why, and offers "Race anyway"
     }
     showBottom("output");
-    try { await call("start", { kind, path: tab.path }); } catch (e) { setError(String(e)); }
+    try { await call("start", { kind, path: tab.path, args: runArgs, on: kind === "race" ? "party" : runOn }); } catch (e) { setError(String(e)); }
   }
   const stop = () => call("stop");
   const reveal = (line) => tab && setJump({ path: tab.path, line, n: Date.now() });
@@ -298,6 +307,17 @@ export default function App() {
     try { const got = await call("pip_install", { name }); setPip({ name, done: true, ok: got.ok, output: got.output }); await refreshEnv(); if (tab) analyze(tab.path); } catch (e) { setPip({ name, done: true, ok: false, output: String(e) }); }
   }
 
+  // the Output window follows what is being written, unless the reader has scrolled up to look at something
+  const follow = useRef(true);
+  useEffect(() => {
+    const el = pane.current;
+    if (!el) return undefined;
+    const scrolled = () => { follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; };
+    el.addEventListener("scroll", scrolled);
+    return () => el.removeEventListener("scroll", scrolled);
+  }, [bottom]);
+  useEffect(() => { const el = pane.current; if (el && follow.current && bottom === "output") el.scrollTop = el.scrollHeight; }, [session?.party?.stdout, bottom]);
+
   const marks = useMemo(() => (analysis?.functions || []).map((f) => ({ line: f.line, compiled: f.compiled, why: f.why })), [analysis]);
   const problems = useMemo(() => (analysis?.reason && !analysis.reason.file ? [{ line: analysis.reason.line, message: analysis.reason.message, severity: analysis.mode === "syntax" ? "error" : "info" }] : []), [analysis]);
   const notes = analysis ? (analysis.reason ? 1 : 0) + (analysis.functions || []).filter((f) => f.compiled === false).length : 0;
@@ -310,6 +330,7 @@ export default function App() {
     { id: "run", title: isNotebook ? "Run All Cells" : "Run with Party", keys: "⌘R", run: () => launch("run"), disabled: !(can || isNotebook) },
     { id: "race", title: "Race against CPython", keys: "⇧⌘R", run: () => launch("race"), disabled: !can },
     { id: "stop", title: "Stop", keys: "⌘.", run: stop, disabled: !busy },
+    { id: "run_config", title: "Arguments and What to Run On…", run: () => setShowConfig({ right: 54, top: 46 }), disabled: !isPython },
     { id: "new_python", title: "New Python File", keys: "⌘N", run: () => create("python") },
     { id: "new_notebook", title: "New Disco Notebook", keys: "⇧⌘N", run: () => create("notebook") },
     { id: "open_folder", title: "Open Folder…", keys: "⌘O", run: pickFolder },
@@ -386,7 +407,10 @@ export default function App() {
         {git?.branch && <span className="branch" title={`git branch ${git.branch}`}><GitBranch size={13} aria-hidden="true" />{git.branch}</span>}
         <span className="grow" data-tauri-drag-region />
         <div className="runner" role="group" aria-label="Run">
-          <span className="target mono" title="What Run and Race act on">{tab ? basename(tab.path) : "no file"}</span>
+          <button className="target mono" data-tour="config" disabled={!isPython} aria-haspopup="dialog" title="Arguments, and what this file runs on"
+            onClick={(e) => { const r = e.currentTarget.closest(".runner").getBoundingClientRect(); setShowConfig({ right: Math.max(8, window.innerWidth - r.right), top: r.bottom + 6 }); }}>
+            {tab ? basename(tab.path) : "no file"}{isPython && runArgs.length > 0 && <span className="args"> {runArgs.join(" ")}</span>}<ChevronDown size={12} aria-hidden="true" />
+          </button>
           {busy
             ? <button className="go stop" onClick={stop} title="Stop (⌘.)"><Square size={13} aria-hidden="true" />Stop</button>
             : <button className="go" data-tour="run" disabled={!(can || isNotebook)} onClick={() => launch("run")} title={isNotebook ? "Run all cells (⌘R)" : "Run with Party (⌘R)"}><Play size={13} aria-hidden="true" />Run</button>}
@@ -507,12 +531,12 @@ export default function App() {
               {terminalEver && <Suspense fallback={<div className="pane"><span className="dim">Starting the terminal…</span></div>}><Terminal root={root} theme={look} visible={bottom === "terminal"} /></Suspense>}
             </div>
             {bottom !== "terminal" && (
-              <div className="pane">
+              <div className="pane" ref={pane}>
                 {bottom === "output" && (<>
                   {pip && !pip.asking && <div><span className="gold">{pip.setup ? "Setting up Party in this folder's .venv" : `$ pip install ${pip.name}`}</span>{"\n"}{pip.running ? <span className="dim">{pip.setup ? "making the environment and installing Party from GitHub…" : "installing…"}</span> : <span className={pip.ok ? "" : "err"}>{pip.output}{pip.setup && pip.ok ? "\nParty is ready.\n" : ""}</span>}{"\n"}</div>}
                   {session?.phase === "building" && <span className="dim">building…</span>}
                   {session?.error && <span className="err">{session.error}</span>}
-                  {lane?.stdout}{lane?.stderr && <span className="err">{lane.stderr}</span>}
+                  {lane?.stdout && lane.stdout.split("\n").map((line, i, all) => <span key={i} className={line.startsWith("[party] ") ? "gold" : undefined}>{line}{i < all.length - 1 ? "\n" : ""}</span>)}{lane?.stderr && <span className="err">{lane.stderr}</span>}
                   {!session && !pip && <span className="dim">What your program prints shows up here.</span>}
                 </>)}
                 {bottom === "assembly" && (asm && asm.path === tab?.path ? (asm.loading ? <span className="dim">asking Party for the assembly…</span> : <span className={asm.ok ? "" : "err"}>{asm.text}</span>) : <span className="dim">Open a Python file to see its assembly.</span>)}
@@ -540,7 +564,8 @@ export default function App() {
               </div>
             ) : tool === "race"
               ? <RaceTool session={session} analysis={analysis} can={can} onRace={(force) => launch("race", force)} onStop={stop} onJump={reveal} onShare={share} />
-              : <RunTool session={session} can={can} onRun={() => launch("run")} onStop={stop} />}
+              : <RunTool session={session} can={can} onRun={() => launch("run")} onStop={stop} config={isPython ? { on: runOn, args: runArgs } : null}
+                  onConfig={() => setShowConfig({ right: 54, top: 46 })} />}
           </aside>
         )}
         <nav className="stripe right-stripe" aria-label="Run tools">
@@ -562,6 +587,8 @@ export default function App() {
       {palette && <Palette files={files} actions={actions} start={palette} onOpen={openFile} close={() => setPalette(null)} />}
       {confirm && <Confirm {...confirm} close={() => setConfirm(null)} />}
       {showThemes && <ThemeSheet value={theme} onPick={pickTheme} close={() => setShowThemes(false)} />}
+      {showConfig && isPython && <RunConfig at={showConfig} file={basename(tab.path)} config={config} fallback={defaultOn(analysis)}
+        onChange={(next) => setConfigs((all) => ({ ...all, [configKey]: next }))} onRun={() => launch("run")} close={() => setShowConfig(null)} />}
       {learn.on && <Coach learn={learn} set={setLearn} act={tourAct} />}
       {first && <FirstRun theme={theme} onTheme={pickTheme} onTour={startTour} onOpen={() => { onboarded(); pickFolder(); }} close={onboarded} />}
       {showSettings && <SettingsSheet settings={settings} save={saveSettings} close={() => setShowSettings(false)} />}
