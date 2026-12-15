@@ -1,0 +1,32 @@
+/* The Terminal tool window: the screens (xterm.js) on the left, the list of
+   terminals on the right. It sits on the surface of the bottom window
+   (--code, --code-ink), which is dark in a dark theme and light in a light
+   one, so there are two sets of the 16 terminal colours. Gold, blue, magenta
+   and purple are the brand's; the light set is the same hues, deep enough to
+   read on a light surface. */
+.terminals {
+  --term-black: #36244a; --term-red: #ff5c7a; --term-green: #3ddc97; --term-yellow: #ffcb4b; --term-blue: #008ee6; --term-magenta: #e81ca2; --term-cyan: #2ec4d6; --term-white: #d9cfe0;
+  --term-bright-black: #9a8ea3; --term-bright-red: #ff8a80; --term-bright-green: #7ee787; --term-bright-yellow: #ffe08a; --term-bright-blue: #80dafe; --term-bright-magenta: #ff40bf; --term-bright-cyan: #8be9f5; --term-bright-white: #ffffff;
+  --term-cursor: #ffcb4b; --term-selection: color-mix(in srgb, var(--accent) 55%, transparent); --term-scroll: color-mix(in srgb, var(--code-ink) 20%, transparent); --term-scroll-over: color-mix(in srgb, var(--code-ink) 40%, transparent);
+  --term-edge: color-mix(in srgb, var(--code-ink) 16%, transparent); --term-quiet: color-mix(in srgb, var(--code-ink) 72%, transparent); --term-raised: color-mix(in srgb, var(--code-ink) 12%, transparent);
+  height: 100%; min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 132px; background: var(--code); color: var(--code-ink);
+}
+.terminals .screens { position: relative; min-width: 0; min-height: 0; }
+/* Every screen keeps its size while another one is in front, so xterm can always measure itself. */
+.terminals .screen { position: absolute; inset: 6px 2px 4px 12px; } .terminals .screen.behind { visibility: hidden; }
+.terminals .none { height: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 16px; color: var(--term-quiet); }
+.terminals .list, .terminals .entries { display: flex; flex-direction: column; gap: 2px; }
+.terminals .list { border-left: 1px solid var(--term-edge); padding: 4px; overflow-y: auto; font: 600 12px var(--sans); }
+.terminals .entry { display: flex; align-items: center; border-radius: 6px; color: var(--term-quiet); } .terminals .entry:hover { background: var(--term-raised); }
+.terminals .entry.on { background: var(--term-raised); color: var(--code-ink); box-shadow: inset 2px 0 0 var(--term-cursor); }
+.terminals button { border: 0; background: transparent; color: inherit; font: inherit; } .terminals button:focus-visible { outline: 2px solid var(--term-cursor); outline-offset: -2px; }
+.terminals .entry .name { flex: 1; min-width: 0; min-height: 28px; padding: 0 4px 0 10px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.terminals .entry .x { flex: none; width: 24px; height: 24px; margin-right: 2px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; opacity: 0.7; } .terminals .entry .x:hover { opacity: 1; background: var(--term-raised); }
+.terminals .new { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; border-radius: 6px; color: var(--term-quiet); text-align: left; } .terminals .new:hover { background: var(--term-raised); color: var(--code-ink); }
+.terminals .none .new { border: 1px solid var(--term-edge); padding: 0 12px; color: var(--code-ink); }
+
+:root[data-scheme="light"] .terminals {
+  --term-black: #150a1f; --term-red: #c62828; --term-green: #1a7f37; --term-yellow: #8a5a00; --term-blue: #0067b8; --term-magenta: #b80f78; --term-cyan: #0a7285; --term-white: #5a4666;
+  --term-bright-black: #6b5a78; --term-bright-red: #b3261e; --term-bright-green: #116329; --term-bright-yellow: #7a4f00; --term-bright-blue: #0550ae; --term-bright-magenta: #7000a3; --term-bright-cyan: #0b6170; --term-bright-white: #2a1c36;
+  --term-cursor: var(--accent); --term-selection: color-mix(in srgb, var(--accent) 28%, transparent);
+}

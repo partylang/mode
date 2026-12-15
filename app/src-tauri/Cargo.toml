@@ -1,0 +1,28 @@
+[package]
+name = "mode"
+version = "0.1.0"
+description = "Mode: the IDE for Party, a compiler from Python to ARM64 assembly"
+authors = ["Party"]
+edition = "2021"
+license = "GPL-3.0-only"
+
+[[bin]]
+name = "mode"
+path = "src/main.rs"
+
+[lib]
+name = "mode_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+base64 = "0.22"
+portable-pty = "0.9"
+trash = "5"

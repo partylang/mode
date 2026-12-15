@@ -1,0 +1,102 @@
+{
+  "name": "party-mode",
+  "displayName": "Party Mode",
+  "description": "Run Python as native code with Party: see what became assembly, race it against CPython, and disco in notebooks.",
+  "version": "0.1.0",
+  "publisher": "partylang",
+  "license": "GPL-3.0-only",
+  "repository": { "type": "git", "url": "https://github.com/partylang/mode.git" },
+  "homepage": "https://github.com/partylang/mode",
+  "icon": "media/icon.png",
+  "engines": { "vscode": "^1.106.0" },
+  "categories": ["Programming Languages", "Notebooks", "Other"],
+  "keywords": ["python", "party", "compiler", "arm64", "notebook", "benchmark"],
+  "main": "./dist/extension.js",
+  "activationEvents": ["onLanguage:python", "onNotebook:jupyter-notebook"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false, "description": "Mode builds and runs the Python in the folder." },
+    "virtualWorkspaces": { "supported": false, "description": "Party needs the files on this Mac." }
+  },
+  "contributes": {
+    "viewsContainers": {
+      "secondarySidebar": [{ "id": "partyMode", "title": "Mode", "icon": "media/mode.svg" }]
+    },
+    "views": {
+      "partyMode": [
+        { "type": "webview", "id": "partyMode.panel", "name": "Run and Race" },
+        { "id": "partyMode.packages", "name": "Packages" }
+      ]
+    },
+    "commands": [
+      { "command": "partyMode.run", "title": "Run with Party", "category": "Mode", "icon": "$(play)" },
+      { "command": "partyMode.race", "title": "Race against CPython", "category": "Mode", "icon": "$(rocket)" },
+      { "command": "partyMode.stop", "title": "Stop", "category": "Mode", "icon": "$(debug-stop)" },
+      { "command": "partyMode.showAssembly", "title": "Show Assembly", "category": "Mode", "icon": "$(file-binary)" },
+      { "command": "partyMode.shareCard", "title": "Save Share Card", "category": "Mode" },
+      { "command": "partyMode.setup", "title": "Set Up This Folder for Party", "category": "Mode" },
+      { "command": "partyMode.selectPython", "title": "Select Python for Party", "category": "Mode" },
+      { "command": "partyMode.installPackage", "title": "Install Package", "category": "Mode", "icon": "$(add)" },
+      { "command": "partyMode.refresh", "title": "Refresh", "category": "Mode", "icon": "$(refresh)" },
+      { "command": "partyMode.newDisco", "title": "New Disco Notebook", "category": "Mode", "icon": "$(notebook)" },
+      { "command": "partyMode.restartDisco", "title": "Restart Disco Kernel", "category": "Mode" }
+    ],
+    "menus": {
+      "editor/title/run": [
+        { "command": "partyMode.run", "when": "resourceLangId == python", "group": "navigation@1" },
+        { "command": "partyMode.race", "when": "resourceLangId == python", "group": "navigation@2" }
+      ],
+      "view/title": [
+        { "command": "partyMode.installPackage", "when": "view == partyMode.packages", "group": "navigation@1" },
+        { "command": "partyMode.refresh", "when": "view == partyMode.packages", "group": "navigation@2" }
+      ],
+      "view/item/context": [
+        { "command": "partyMode.installPackage", "when": "view == partyMode.packages && viewItem == missing", "group": "inline" }
+      ],
+      "commandPalette": [
+        { "command": "partyMode.shareCard", "when": "partyMode.hasRace" }
+      ]
+    },
+    "configuration": {
+      "title": "Party Mode",
+      "properties": {
+        "partyMode.pythonPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "The Python that Party builds with. Empty: the interpreter the Python extension has selected, then `.venv` in the folder, then `python3`. Party needs Python 3.12 or newer."
+        },
+        "partyMode.partyPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "A folder that holds the `party` package, for a checkout of Party that is not installed in the Python above."
+        },
+        "partyMode.raceTimeout": {
+          "type": "number",
+          "default": 60,
+          "minimum": 1,
+          "description": "Seconds after which a run or a race is stopped."
+        },
+        "partyMode.badges": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show above each function whether Party compiles it to assembly or leaves it to CPython."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs && python3 test/test_kernel.py",
+    "test:vscode": "npm run build && node test/vscode/run.mjs",
+    "package": "npm run check && npm run build && vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "~1.106.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}

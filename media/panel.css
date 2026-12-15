@@ -1,0 +1,75 @@
+/* The Run and Race panel. Ground and text follow the editor's theme; the accents are Party's:
+   deep purple and magenta from the party popper, blue for CPython. */
+:root {
+  --party: #e81ca2;
+  --cpython: #008ee6;
+  --accent: #7000a3;
+  --accent-ink: #ffffff;
+  --strong: #7000a3;
+  --line: var(--vscode-panel-border, rgba(128, 128, 128, 0.3));
+  --muted: var(--vscode-descriptionForeground, #6b6b6b);
+  --track: rgba(128, 128, 128, 0.18);
+  --card: rgba(128, 128, 128, 0.07);
+}
+body.vscode-dark, body.vscode-high-contrast:not(.vscode-high-contrast-light) {
+  --accent: #9f00e8;
+  --strong: #ff40bf;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 0; font-family: var(--vscode-font-family, -apple-system, "Segoe UI", sans-serif); font-size: 13px; line-height: 1.45; color: var(--vscode-foreground, #150a1f); background: transparent; }
+main { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px 20px; min-width: 0; }
+h1, h2, p { margin: 0; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--vscode-focusBorder, #7000a3); outline-offset: 2px; }
+.mono { font-family: var(--vscode-editor-font-family, ui-monospace, Menlo, monospace); }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+
+.head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.head img { width: 28px; height: 28px; flex: none; }
+.head .name { font-size: 15px; font-weight: 700; }
+.head .file { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.env { color: var(--muted); font-size: 12px; }
+.problem { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--card); }
+
+.tabs { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.tabs button { flex: 1; min-height: 32px; border: 0; background: transparent; color: var(--vscode-foreground); font-weight: 600; }
+.tabs button + button { border-left: 1px solid var(--line); }
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+
+.summary { display: flex; flex-direction: column; gap: 4px; }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); }
+.pill.grey { background: var(--track); color: var(--vscode-foreground); }
+.link { border: 0; padding: 0; background: none; color: var(--vscode-textLink-foreground, #7000a3); text-align: left; }
+.link:hover { text-decoration: underline; }
+
+.primary { min-height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.primary:hover { filter: brightness(1.12); }
+.secondary { min-height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--vscode-foreground); font-weight: 600; }
+.secondary:hover { background: var(--card); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.headline { font-size: 44px; line-height: 1; font-weight: 800; letter-spacing: -0.03em; }
+.headline small { display: block; margin-top: 6px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+.lanes { display: flex; flex-direction: column; gap: 12px; }
+.lane .top { display: flex; justify-content: space-between; gap: 8px; }
+.lane .who { font-weight: 700; }
+.track { height: 12px; margin-top: 5px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.bar { height: 12px; border-radius: 4px; min-width: 3px; transition: width 60ms linear; }
+.bar.party { background: var(--party); }
+.bar.cpython { background: var(--cpython); }
+
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tile { border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; min-width: 0; }
+.tile b { display: block; font-size: 15px; }
+.tile.bad { border-color: #d1242f; }
+.tile.bad b { color: #d1242f; }
+body.vscode-dark .tile.bad b { color: #ff7b72; }
+
+.notice { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
+.notice ul { margin: 0; padding-left: 18px; }
+pre { margin: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.1)); font-family: var(--vscode-editor-font-family, ui-monospace, Menlo, monospace); font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; }
+pre.err { color: var(--vscode-errorForeground, #d1242f); }
+.label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #confetti { display: none; } .bar { transition: none; } }

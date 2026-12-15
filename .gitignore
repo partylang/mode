@@ -1,0 +1,9 @@
+node_modules/
+dist/
+out/
+*.vsix
+__pycache__/
+*.pyc
+.DS_Store
+test/fixtures/out.txt
+.venv/

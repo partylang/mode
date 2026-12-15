@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- Draws the panel outside the editor, to look at it: open with ?state=racing|done|unsafe|run|different&theme=light|dark -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="../media/panel.css">
+<style>html{background:#fff}body{width:340px}body.vscode-dark{background:#1e1e1e;--vscode-foreground:#ccc;--vscode-descriptionForeground:#9d9d9d;--vscode-textLink-foreground:#4daafc}
+body.vscode-light{--vscode-foreground:#3b3b3b;--vscode-descriptionForeground:#717171;--vscode-textLink-foreground:#005fb8}</style></head>
+<body><main id="app"></main><canvas id="confetti"></canvas><img id="popper" src="../media/popper.svg" alt="" hidden>
+<script>
+const q = new URLSearchParams(location.search), which = q.get("state") || "done";
+document.body.className = q.get("theme") === "dark" ? "vscode-dark" : "vscode-light";
+window.sent = [];
+window.acquireVsCodeApi = () => ({ postMessage: (m) => window.sent.push(m) });
+const lane = (status, seconds, more) => ({ status, seconds, exit: status === "finished" ? 0 : null, memoryMb: null, stdout: "", stderr: "", ...more });
+const build = { ok: true, seconds: 0.31, hybrid: false, compiled: [], notes: "" };
+const env = { text: "Python 3.14.7 · Party 0.1.0 · .venv" };
+const assembly = { mode: "assembly", total: 1, compiled: 1, race: { safe: true, unsafe: [], differs: [] } };
+const states = {
+  racing: { tool: "race", file: "fib.py", env, analysis: assembly, session: { id: 1, kind: "race", phase: "running", build, party: lane("finished", 0.044, { memoryMb: 1.4, stdout: "14930352\n" }), cpython: lane("running", 0.31) } },
+  done: { tool: "race", file: "fib.py", env, analysis: assembly, session: { id: 2, kind: "race", phase: "done", build, same: true, speedup: 17.05, party: lane("finished", 0.044, { memoryMb: 1.4, stdout: "14930352\n" }), cpython: lane("finished", 0.75, { memoryMb: 13.6, stdout: "14930352\n" }) } },
+  different: { tool: "race", file: "lists.py", env, analysis: assembly, session: { id: 3, kind: "race", phase: "done", build, same: false, speedup: 9.2, party: lane("finished", 0.01, { memoryMb: 1.4, stdout: "[1, 2] [1] False\n" }), cpython: lane("finished", 0.092, { memoryMb: 13.6, stdout: "[1, 2, 9] [1, 2, 9] True\n" }) } },
+  unsafe: { tool: "race", file: "writer.py", env, session: null, analysis: { mode: "hybrid", total: 3, compiled: 1, reasonLine: 3, reasonMessage: "module 'requests' is not available: Party has no version of it yet", race: { safe: false, unsafe: [{ line: 3, what: "requests talks to the network" }, { line: 6, what: "open() writes a file" }], differs: [{ line: 2, what: "random uses random numbers, so two runs can print different things" }] } } },
+  run: { tool: "run", file: "mixed.py", env, analysis: { mode: "hybrid", total: 4, compiled: 2, reasonLine: 1, reasonMessage: "module 'collections' is not available: Party has no version of it yet", race: { safe: true, unsafe: [], differs: [] } }, session: { id: 4, kind: "run", phase: "done", build: { ...build, hybrid: true, compiled: ["count_primes", "fib"] }, party: lane("finished", 0.036, { memoryMb: 17.2, stdout: "result: 196418\n6057\n[('a', 3), ('b', 2)]\nPARTY!\n" }), cpython: lane("waiting", 0) } },
+  problem: { tool: "run", file: "fib.py", env: { problem: "Party needs Python 3.12 or newer, and /usr/bin/python3 is Python 3.9.6. Select another Python for Party." }, analysis: null, session: null },
+};
+window.addEventListener("load", () => {
+  const s = document.createElement("script"); s.src = "../media/panel.js";
+  s.onload = () => { window.postMessage({ type: "state", state: states[which] }, "*"); if (q.get("share")) setTimeout(() => { [...document.querySelectorAll("button")].find((b) => /share card/.test(b.textContent))?.click(); const m = window.sent.find((x) => x.type === "share"); if (m) { document.body.innerHTML = ""; const i = new Image(); i.src = m.png; i.style.width = "100%"; document.body.append(i); } }, 300); };
+  document.body.append(s);
+});
+</script></body></html>
