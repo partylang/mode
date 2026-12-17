@@ -31,7 +31,7 @@ fn copy_engine() {
         }
     }}
 
-/// Party itself is Python source (MIT). The app carries a copy, so that Mode
+/// Party itself is Python source and, for its cups, ARM64 assembly (MIT). The app carries a copy, so that Mode
 /// works on a Mac where Party is not installed anywhere. It is taken from the
 /// `party` checkout next to this repository; without one, an earlier copy is
 /// kept, and without that the app is built without Party and says so.
@@ -58,7 +58,7 @@ fn copy_party() {
                     copy(&path, &to.join(&name));
                     kept.push(name);
                 }
-            } else if path.extension().is_some_and(|x| x == "py") {
+            } else if path.extension().is_some_and(|x| x == "py" || x == "s") {
                 println!("cargo:rerun-if-changed={}", path.display());
                 put_copy(&path, &to.join(&name));
                 kept.push(name);
@@ -73,8 +73,10 @@ fn copy_party() {
         }
     }
     copy(&from.join("party"), &to.join("party"));
-    if from.join("LICENSE").is_file() {
-        put_copy(&from.join("LICENSE"), &to.join("LICENSE"));
+    for name in ["LICENSE", "THIRD-PARTY-NOTICES.md"] {
+        if from.join(name).is_file() {
+            put_copy(&from.join(name), &to.join(name));
+        }
     }
 }
 

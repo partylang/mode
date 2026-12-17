@@ -158,11 +158,11 @@ function Terminals({ theme, visible }) {
           {list.map((t) => (
             <div key={t.id} role="presentation" className={"entry" + (t.id === active ? " on" : "")}>
               <button className="name" role="tab" aria-selected={t.id === active} title={t.name} onClick={() => setActive(t.id)}>{t.name}</button>
-              <button className="x" aria-label={"Close " + t.name} title={"Close " + t.name} onClick={() => close(t.id)}><X size={13} aria-hidden="true" /></button>
+              <button className="x" aria-label={"Close " + t.name} title="Close" onClick={() => close(t.id)}><X size={13} aria-hidden="true" /></button>
             </div>
           ))}
         </div>
-        <button className="new" aria-label="New terminal" title="New terminal" onClick={add}><Plus size={14} aria-hidden="true" />New</button>
+        <button className="new" aria-label="New terminal" onClick={add}><Plus size={14} aria-hidden="true" />New</button>
       </div>
     </div>
   );

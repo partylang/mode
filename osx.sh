@@ -18,7 +18,7 @@
 #
 # The package installs /Applications/Mode.app. The app carries its own copy of
 # Party (taken from the `party` checkout next to this repository), so nothing
-# else has to be installed first. To run programs it needs python3 (3.12 or
+# else has to be installed first. To run programs it needs python3 (3.9 or
 # newer) and cc on the machine; Apple's command line tools provide cc.
 
 set -e
@@ -30,9 +30,9 @@ if [ "$MODE" = release ]; then PUBLISH=yes; MODE=notarize; fi
 UPDATE_KEY="${MODE_UPDATE_KEY:-$HOME/.tauri/mode.key}"
 DOWNLOADS="partylang/mode-downloads"
 
-export NOTARY_TOOL_KEYCHAIN_PROFILE="${NOTARY_TOOL_KEYCHAIN_PROFILE:-ciign}"
-APP_IDENTITY="${APP_IDENTITY:-Developer ID Application: CIIGN LLC (VB3DPD2466)}"
-INSTALLER_IDENTITY="${INSTALLER_IDENTITY:-Developer ID Installer: CIIGN LLC (VB3DPD2466)}"
+export NOTARY_TOOL_KEYCHAIN_PROFILE="${NOTARY_TOOL_KEYCHAIN_PROFILE:-camouflage}"
+APP_IDENTITY="${APP_IDENTITY:-Developer ID Application: Camouflage Networks, Inc. (L9JA79SL8T)}"
+INSTALLER_IDENTITY="${INSTALLER_IDENTITY:-Developer ID Installer: Camouflage Networks, Inc. (L9JA79SL8T)}"
 APP_NAME="Mode"
 BUNDLE_ID="org.partylang.mode"
 
@@ -96,7 +96,7 @@ xattr -cr "$STAGED"
 
 # The app must carry what it runs: its engine, and Party with its runtime and
 # library modules. An app without them is a broken release.
-for f in MacOS/mode Resources/python/mode_probe.py Resources/python/disco_kernel.py Resources/party/party/cli.py Resources/party/party/boost.py Resources/party/party/arrays.py Resources/party/party/methods.py Resources/party/party/boostsite/sitecustomize.py Resources/party/party/rt.py Resources/party/party/accel.py Resources/party/party/lib/math.py Resources/party/LICENSE; do
+for f in MacOS/mode Resources/python/mode_probe.py Resources/python/disco_kernel.py Resources/party/party/cli.py Resources/party/party/boost.py Resources/party/party/arrays.py Resources/party/party/methods.py Resources/party/party/boostsite/sitecustomize.py Resources/party/party/rt.py Resources/party/party/accel.py Resources/party/party/lib/math.py Resources/party/party/cups.py Resources/party/party/numpy/__init__.py Resources/party/LICENSE Resources/party/THIRD-PARTY-NOTICES.md; do
     [ -f "$STAGED/Contents/$f" ] || { echo "the app is missing Contents/$f" >&2; exit 1; }
 done
 if ! diff -rq -x "__pycache__" -x ".DS_Store" ../party/party "$STAGED/Contents/Resources/party/party" >/dev/null; then
@@ -134,7 +134,7 @@ cat > "$resources/welcome.html" <<WELCOME
 <h2>Mode $VERSION</h2>
 <p>Mode is the editor for Party, the compiler that turns Python into native ARM64 code. It shows what became machine code, races your program against CPython, and has notebooks where the loops are compiled.</p>
 <p>This installs <code>Mode.app</code> in <code>/Applications</code>. Party comes inside it.</p>
-<p>To run programs, Mode needs <code>python3</code> (3.12 or newer) and <code>cc</code>. Apple's command line tools provide <code>cc</code>: <code>xcode-select --install</code>.</p>
+<p>To run programs, Mode needs <code>python3</code> (3.9 or newer) and <code>cc</code>. Apple's command line tools provide <code>cc</code>: <code>xcode-select --install</code>.</p>
 </body></html>
 WELCOME
 cat > "$resources/conclusion.html" <<CONCLUSION

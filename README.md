@@ -14,7 +14,7 @@ The editor for [Party](https://github.com/partylang/party), the compiler that tu
 
 ## Run it
 
-Needs macOS on Apple silicon, Python 3.12 or later, Rust and Node.
+Needs macOS on Apple silicon, Python 3.9 or later, Rust and Node.
 
 ```
 cd app

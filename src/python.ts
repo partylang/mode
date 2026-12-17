@@ -98,7 +98,7 @@ export class Interpreter {
       return `Mode could not start ${found.python.path}: ${found.error ?? "no answer"}`;
     }
     if (!found.env.recentEnough) {
-      return `Party needs Python 3.12 or newer, and ${found.python.path} is Python ${found.env.python}. Select another Python for Party.`;
+      return `Party needs Python 3.9 or newer, and ${found.python.path} is Python ${found.env.python}. Select another Python for Party.`;
     }
     if (!found.env.party) {
       return `Party is not installed in ${found.python.path} (Python ${found.env.python}). Run "Mode: Set Up This Folder for Party", or install it with pip.`;

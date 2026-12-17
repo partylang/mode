@@ -37,7 +37,7 @@ export default function FirstRun({ theme, onTheme, onTour, onOpen, close }) {
       <p>Party builds with the Python you already have. Here is what Mode found on this Mac.</p>
       <div className="setup">
         <Check3 state={!env ? "wait" : found ? (found.recentEnough ? "ok" : "warn") : "warn"} title={!env ? "Looking for Python…" : found ? `Python ${found.python}` : "No Python found"}
-          text={!env ? "" : found ? (found.recentEnough ? found.executable : "Party needs Python 3.12 or newer. Install one, for example with: brew install python") : "Install Python 3.12 or newer, for example with: brew install python"} />
+          text={!env ? "" : found ? (found.recentEnough ? found.executable : "Party needs Python 3.9 or newer. Install one, for example with: brew install python") : "Install Python 3.9 or newer, for example with: brew install python"} />
         <Check3 state={!env ? "wait" : found?.party ? "ok" : "warn"} title={!env ? "Looking for Party…" : found?.party ? `Party ${found.party}` : "Party is not in that Python yet"}
           text={!env ? "" : found?.party ? "Ready to compile." : "No problem: when you open a folder, Mode offers to set Party up in the folder's own .venv."} />
         {arm !== null && <Check3 state={arm ? "ok" : "warn"} title={arm ? "Apple silicon" : "Not an ARM64 Python"} text={arm ? "Party writes ARM64 code, which is what this Mac runs." : "Party writes ARM64 code. Use a native Python on an Apple silicon Mac."} />}

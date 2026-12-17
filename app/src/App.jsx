@@ -39,7 +39,7 @@ function SettingsSheet({ settings, save, close }) {
     <div className="modal" role="dialog" aria-label="Settings" onKeyDown={(e) => e.key === "Escape" && close()}>
       <div className="sheet">
         <h2>Settings</h2>
-        {field("pythonPath", "Python", "The Python that Party builds with. Empty: .venv in the folder, then python3. Party needs 3.12 or newer.", "/path/to/python")}
+        {field("pythonPath", "Python", "The Python that Party builds with. Empty: .venv in the folder, then python3. Party needs 3.9 or newer.", "/path/to/python")}
         {field("partyPath", "Party checkout", "A folder that holds the party package, when Party is not installed in that Python.", "/path/to/party")}
         {field("timeoutSeconds", "Race timeout", "Seconds after which a race is stopped. A run goes on until it ends or you stop it.", "60")}
         <div className="row" style={{ justifyContent: "flex-end" }}>
@@ -421,7 +421,7 @@ export default function App() {
   const stripe = (name, label, keys, Icon, on, click) => (
     <button className={"icon" + (on ? " on" : "")} data-tour={name} aria-label={label} aria-pressed={on} title={keys ? `${label} (${keys})` : label} onClick={click}><Icon size={18} aria-hidden="true" /></button>
   );
-  const columns = `40px ${layout.left ? layout.leftWidth + "px 1px" : ""} minmax(0, 1fr) ${layout.right ? "1px " + layout.rightWidth + "px" : ""} 40px`;
+  const columns = `50px ${layout.left ? layout.leftWidth + "px 6px" : ""} minmax(0, 1fr) ${layout.right ? "6px " + layout.rightWidth + "px" : ""} 50px`;
 
   return (
     <div className="app" data-hint={hint}>
@@ -499,7 +499,7 @@ export default function App() {
         )}
         {layout.left && <Divider side="left" value={layout.leftWidth} set={(v) => set({ leftWidth: v })} min={180} max={520} />}
 
-        <main className="centre" style={{ gridTemplateRows: `minmax(0, 1fr) ${bottom ? "1px " + layout.bottomHeight + "px" : ""}` }}>
+        <main className="centre" style={{ gridTemplateRows: `minmax(0, 1fr) ${bottom ? "6px " + layout.bottomHeight + "px" : ""}` }}>
           <section className="editors">
             <div className="tabs" role="tablist">
               {tabs.map((t) => (

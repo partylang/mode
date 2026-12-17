@@ -22,6 +22,7 @@ import ast
 import importlib.util
 import json
 import os
+import platform
 import sys
 
 # Calls that make a second run of a program unsafe or pointless to compare.
@@ -62,9 +63,10 @@ def env():
         "venv": sys.prefix != getattr(sys, "base_prefix", sys.prefix),
         "party": getattr(party, "__version__", None) if party is not None else None,
         "partyPath": os.path.dirname(os.path.abspath(party.__file__)) if party is not None else None,
-        "recentEnough": sys.version_info >= (3, 12),
+        "recentEnough": sys.version_info >= (3, 9),
+        "cups": sys.version_info >= (3, 11),          # new enough for party.numpy, party.torch and party.yaml
         "sharedLibrary": shared,
-        "machine": cfg.get("HOST_GNU_TYPE") or "",
+        "machine": platform.machine(),
     }
 
 

@@ -130,7 +130,7 @@ async function candidates(probe: string, folder: string | undefined): Promise<{ 
     places.push(path.join(folder, ".venv", "bin", "python"), path.join(folder, "venv", "bin", "python"));
   }
   for (const dir of ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"]) {
-    for (const name of ["python3", "python3.15", "python3.14", "python3.13", "python3.12"]) {
+    for (const name of ["python3", "python3.15", "python3.14", "python3.13", "python3.12", "python3.11", "python3.10"]) {
       places.push(path.join(dir, name));
     }
   }
@@ -148,7 +148,7 @@ async function candidates(probe: string, folder: string | undefined): Promise<{ 
         found.push({
           python: { path: p },
           label: `Python ${env.python}${env.venv ? " (" + path.basename(env.prefix) + ")" : ""}`,
-          detail: `${p}${env.party ? " · Party " + env.party : ""}${env.recentEnough ? "" : " · too old for Party, which needs 3.12"}`,
+          detail: `${p}${env.party ? " · Party " + env.party : ""}${env.recentEnough ? "" : " · too old for Party, which needs 3.9"}`,
           usable: env.recentEnough,
         });
       } catch {
@@ -225,7 +225,7 @@ async function setup(interpreter: Interpreter, probe: string): Promise<void> {
     try {
       const env = await probeEnv({ path: venvPython }, probe);
       if (!env.recentEnough) {
-        void vscode.window.showErrorMessage(`The folder's .venv is Python ${env.python}, and Party needs 3.12 or newer. Remove .venv and run the setup again.`);
+        void vscode.window.showErrorMessage(`The folder's .venv is Python ${env.python}, and Party needs 3.9 or newer. Remove .venv and run the setup again.`);
         return;
       }
       if (env.party) {
@@ -242,7 +242,7 @@ async function setup(interpreter: Interpreter, probe: string): Promise<void> {
   } else {
     const usable = (await candidates(probe, undefined)).filter((c) => c.usable);
     if (usable.length === 0) {
-      void vscode.window.showErrorMessage("Party needs Python 3.12 or newer and none was found. Install one (for example with Homebrew: brew install python) and run the setup again.");
+      void vscode.window.showErrorMessage("Party needs Python 3.9 or newer and none was found. Install one (for example with Homebrew: brew install python) and run the setup again.");
       return;
     }
     base = usable[0].python.path;

@@ -4,7 +4,7 @@
 code. This extension brings it into VS Code and Cursor: you see what Party
 compiles, run it, and race it against CPython, without changing your code.
 
-Needs a Mac with Apple silicon, Python 3.12 or newer, and Apple's command line
+Needs a Mac with Apple silicon, Python 3.9 or newer, and Apple's command line
 tools (`xcode-select --install`).
 
 ## What you get

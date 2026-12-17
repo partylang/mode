@@ -111,28 +111,37 @@ fn candidates(state: &App) -> Vec<Python> {
     found
 }
 
-/// The Python to use and what the probe says about it: the first candidate
-/// that is recent enough, else the first that answers.
+/// The Python to use and what the probe says about it: the one that was chosen
+/// in Settings or that the folder has, when it is recent enough; else the first
+/// that also runs Party's cups (Apple's own python3 does not); else the first
+/// that is recent enough; else the first that answers.
 fn find_python(app: &AppHandle, state: &App) -> (Python, Result<Value, String>) {
     let probe = engine_file(app, "mode_probe.py");
     let mut first: Option<(Python, Result<Value, String>)> = None;
+    let mut older: Option<(Python, Result<Value, String>)> = None;
+    let chosen = !state.settings.lock().unwrap().python_path.trim().is_empty();
     for python in candidates(state) {
         let env = engine::probe_env(&python, &probe);
         if env.as_ref().is_ok_and(|e| e["recentEnough"] == json!(true)) {
-            return (python, env);
+            let own = chosen || python.path.ends_with("venv/bin/python");
+            if own || env.as_ref().is_ok_and(|e| e["cups"] == json!(true)) {
+                return (python, env);
+            }
+            older.get_or_insert((python, env));
+            continue;
         }
         if first.as_ref().is_none_or(|(_, e)| e.is_err() && env.is_ok()) {
             first = Some((python, env));
         }
     }
-    first.unwrap_or((Python { path: "python3".into(), party_path: None }, Err("no Python was found".into())))
+    older.or(first).unwrap_or((Python { path: "python3".into(), party_path: None }, Err("no Python was found".into())))
 }
 
 fn problem(python: &Python, env: &Result<Value, String>) -> Option<String> {
     match env {
         Err(e) => Some(format!("Mode could not start {}: {e}", python.path)),
         Ok(env) if env["recentEnough"] != json!(true) => Some(format!(
-            "Party needs Python 3.12 or newer, and {} is Python {}. Choose another Python in Settings.",
+            "Party needs Python 3.9 or newer, and {} is Python {}. Choose another Python in Settings.",
             python.path, env["python"].as_str().unwrap_or("?")
         )),
         Ok(env) if env["party"].is_null() => Some(format!(
@@ -414,8 +423,8 @@ fn setup_folder(app: AppHandle, state: State<App>) -> Answer<Value> {
         Ok(got.ok())
     };
     if !venv.is_file() {
-        let old = "Party needs Python 3.12 or newer and none was found. Install one (for example: brew install python), then try again.";
-        let base = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "python3", "/opt/homebrew/bin/python3.14", "/opt/homebrew/bin/python3.13", "/opt/homebrew/bin/python3.12"]
+        let old = "Party needs Python 3.9 or newer and none was found. Install one (for example: brew install python), then try again.";
+        let base = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "python3", "/opt/homebrew/bin/python3.14", "/opt/homebrew/bin/python3.13", "/opt/homebrew/bin/python3.12", "/opt/homebrew/bin/python3.11", "/opt/homebrew/bin/python3.10", "/usr/bin/python3"]
             .into_iter()
             .find(|path| engine::probe_env(&Python { path: path.to_string(), party_path: None }, &probe).is_ok_and(|e| e["recentEnough"] == json!(true)))
             .ok_or(old)?;
@@ -425,7 +434,7 @@ fn setup_folder(app: AppHandle, state: State<App>) -> Answer<Value> {
             return Ok(json!({ "ok": false, "output": log }));
         }
     } else if !engine::probe_env(&Python { path: venv.to_string_lossy().into_owned(), party_path: None }, &probe).is_ok_and(|e| e["recentEnough"] == json!(true)) {
-        return Err("This folder's .venv is older than Python 3.12, which Party needs. Remove .venv and try again.".into());
+        return Err("This folder's .venv is older than Python 3.9, which Party needs. Remove .venv and try again.".into());
     }
     let mut install = std::process::Command::new(&venv);
     install.args(["-m", "pip", "install", PARTY_SOURCE]);

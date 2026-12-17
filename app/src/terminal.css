@@ -18,11 +18,12 @@
 .terminals .list, .terminals .entries { display: flex; flex-direction: column; gap: 2px; }
 .terminals .list { border-left: 1px solid var(--term-edge); padding: 4px; overflow-y: auto; font: 600 12px var(--sans); }
 .terminals .entry { display: flex; align-items: center; border-radius: 6px; color: var(--term-quiet); } .terminals .entry:hover { background: var(--term-raised); }
-.terminals .entry.on { background: var(--term-raised); color: var(--code-ink); box-shadow: inset 2px 0 0 var(--term-cursor); }
+.terminals .entry.on { background: var(--term-raised); color: var(--code-ink); }
+.terminals .entry { position: relative; } .terminals .entry.on::before { content: ""; position: absolute; left: 4px; top: 50%; width: 3px; height: 14px; margin-top: -7px; border-radius: 2px; background: var(--term-cursor); }
 .terminals button { border: 0; background: transparent; color: inherit; font: inherit; } .terminals button:focus-visible { outline: 2px solid var(--term-cursor); outline-offset: -2px; }
-.terminals .entry .name { flex: 1; min-width: 0; min-height: 28px; padding: 0 4px 0 10px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.terminals .entry .name { flex: 1; min-width: 0; min-height: 28px; padding: 0 4px 0 13px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .terminals .entry .x { flex: none; width: 24px; height: 24px; margin-right: 2px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; opacity: 0.7; } .terminals .entry .x:hover { opacity: 1; background: var(--term-raised); }
-.terminals .new { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; border-radius: 6px; color: var(--term-quiet); text-align: left; } .terminals .new:hover { background: var(--term-raised); color: var(--code-ink); }
+.terminals .new { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px 0 11px; border-radius: 6px; color: var(--term-quiet); text-align: left; } .terminals .new:hover { background: var(--term-raised); color: var(--code-ink); }
 .terminals .none .new { border: 1px solid var(--term-edge); padding: 0 12px; color: var(--code-ink); }
 
 :root[data-scheme="light"] .terminals {
