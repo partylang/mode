@@ -380,6 +380,7 @@ fn pip_install(name: String, app: AppHandle, state: State<App>) -> Answer<Value>
 const EXAMPLES: [(&str, &str); 6] = [
     ("README.md", include_str!("../../../examples/README.md")),
     ("fib.py", include_str!("../../../examples/fib.py")),
+    ("mandelbrot.py", include_str!("../../../examples/mandelbrot.py")),
     ("hybrid.py", include_str!("../../../examples/hybrid.py")),
     ("helpers.py", include_str!("../../../examples/helpers.py")),
     ("collatz.ipynb", include_str!("../../../examples/collatz.ipynb")),
