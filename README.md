@@ -4,6 +4,7 @@
   <p><b>The Python editor that shows you what became machine code, and races it.</b></p>
   <p>
     <a href="https://github.com/partylang/mode-downloads/raw/main/0.1.0/mode-0.1.0.pkg"><b>Download for macOS</b></a> ·
+    <a href="https://discord.gg/vk8fCCYk2M"><b>Join the Discord</b></a> ·
     <a href="https://github.com/partylang/party">Party, the compiler inside</a> ·
     <a href="#the-vs-code-extension">VS Code extension</a>
   </p>
