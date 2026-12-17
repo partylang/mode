@@ -1,18 +1,50 @@
-# Mode
+<div align="center">
+  <img src="media/mode-icon.svg" alt="" width="96">
+  <h1>Mode</h1>
+  <p><b>The Python editor that shows you what became machine code, and races it.</b></p>
+  <p>
+    <a href="https://github.com/partylang/mode-downloads/releases/latest"><b>Download for macOS</b></a> ·
+    <a href="https://github.com/partylang/party">Party, the compiler inside</a> ·
+    <a href="#the-vs-code-extension">VS Code extension</a>
+  </p>
+</div>
 
-The editor for [Party](https://github.com/partylang/party), the compiler that turns Python into native ARM64 code.
+![A race in Mode, in real time: the Mandelbrot program finishes in 0.038 s with Party while CPython is still running, ends at 17 times faster, and confetti falls](media/readme/race.gif)
 
-- **Badges** on every function: compiled to assembly, or left to CPython, with the reason.
-- **Run** builds the file with Party and runs the binary.
-- **Run configurations**: each file keeps its arguments and what it runs on. A run goes on until the program ends or you stop it, so servers work, and an address the program prints (`http://127.0.0.1:8000/`) gets an Open button.
-- **Party for a whole project**: "Python, with Party for its modules" runs your program on your Python through Party's `python -m party.boost`, which compiles what it can of the project's own modules as they are imported, in the program and in every process it starts. A Django view that spent 1.8 s in a plain-Python loop answered in 0.07 s this way. Nothing outside the project is touched.
-- **Race** runs Party and CPython side by side and shows the speedup, whether the outputs match, and memory.
-- **Disco** is the notebook. Cells run on your Python; Party compiles the functions that loop or recurse. `race(fn, args)` in a cell times a compiled function against plain Python. MLX, PyTorch, NumPy and matplotlib work as they do in any notebook.
-- **An IDE around it**, laid out like PyCharm: a project tree with git's colours, Search Everywhere (Cmd+P, or Shift twice), Find in Files, a terminal in the folder's virtual environment, tool windows you can resize and hide, a menu bar with shortcuts, and a status bar.
-- **A first launch that teaches**: a welcome that checks your Python and Party, seven themes (Party Light and Dark, Confetti, Paper, Disco, Midnight, Sunset, or match the system), and Learn Mode, a twelve-step tour you do in the real editor on a small example project.
-- **Packages**: Party has no package manager. An import is compiled from Party's own library or from a file next to the program; anything else runs on the Python that Mode uses, so you install it with pip into that environment.
+You write ordinary Python. [Party](https://github.com/partylang/party) compiles it to native ARM64 code. Press **Race**, and Mode runs your program both ways, side by side. That is a real run, at its real speed.
 
-## Run it
+Apple silicon Macs. Signed, notarized, free and open source (GPL 3). Party comes inside. It uses the Python you have, 3.9 or newer, also the one in Apple's command line tools (`xcode-select --install`), which Party needs anyway.
+
+## Race
+
+![Mode after a race: 17 times faster than CPython, the same output, 1.5 MB of memory against 13.7](media/readme/race.png)
+
+- **A badge on every function**: compiled to assembly, or left to CPython, with the reason.
+- **The same output, checked.** A race says how much faster, whether both printed the same and ended the same, and how much memory each took. A program that loses, loses on screen too.
+- **The assembly** of your file is one tab away.
+- **A share card** of a race that was won.
+
+## Disco, the notebook
+
+![A Disco notebook: a cell that says race(longest, 300000) shows 27.4 times faster with Party](media/readme/disco.png)
+
+Cells run on your own Python, so NumPy, PyTorch, MLX and matplotlib work as they do in any notebook. Party compiles the functions that loop or recurse, and the line under each cell says which and why. `race(fn, args)` times a compiled function against plain Python. The keys are Jupyter's, and the files are `.ipynb`.
+
+## An IDE around it
+
+![Mode's theme picker with System, Party Light, Party Dark, Confetti, Paper, Disco, Midnight and Sunset](media/readme/themes.png)
+
+- **Laid out like the IDEs you know**: a project tree with git's colours, Search Everywhere (Cmd+P, or Shift twice), Find in Files, a terminal in the folder's virtual environment, panes you drag to size.
+- **Seven themes**, or whatever the system is on.
+- **Learn Mode**: a twelve-step tour in the real editor, on a small example project.
+- **Run configurations**: each file keeps its arguments and what it runs on. A server runs until you stop it, and the address it prints gets an Open button.
+- **Party for a whole project**: "Python, with Party for its modules" runs your program on your Python through `python -m party.boost`, which compiles what it can of the project's own modules, in the program and in every process it starts. A Django view that spent 1.8 s in a plain-Python loop answered in 0.07 s this way. Nothing outside the project is touched.
+- **Packages**: an import is compiled from Party's own library or from a file next to the program; anything else runs on the Python that Mode uses, and the Packages window installs it there with pip.
+- **It updates itself**, when you say so.
+
+The times on this page are from an Apple M5 Max with Python 3.15.2.
+
+## Build it yourself
 
 Needs macOS on Apple silicon, Python 3.9 or later, Rust and Node.
 
