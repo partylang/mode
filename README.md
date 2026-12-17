@@ -3,7 +3,7 @@
   <h1>Mode</h1>
   <p><b>The Python editor that shows you what became machine code, and races it.</b></p>
   <p>
-    <a href="https://github.com/partylang/mode-downloads/releases/latest"><b>Download for macOS</b></a> ·
+    <a href="https://github.com/partylang/mode-downloads/raw/main/0.1.0/mode-0.1.0.pkg"><b>Download for macOS</b></a> ·
     <a href="https://github.com/partylang/party">Party, the compiler inside</a> ·
     <a href="#the-vs-code-extension">VS Code extension</a>
   </p>
@@ -82,7 +82,7 @@ Mode updates itself. It looks at the newest release of [mode-downloads](https://
 
 A build without `plugins.updater`, such as one made from a clone, never looks. A development build looks only when it is started with `MODE_UPDATES=1`.
 
-To release: raise the version in `app/src-tauri/tauri.conf.json`, `app/src-tauri/Cargo.toml` and `app/package.json`, then `NOTES="What is new" ./osx.sh release`. It makes the installer, `Mode.app.tar.gz` (the same notarized app), its signature and `latest.json`, and attaches the four to release `v<version>`. The updates are signed with `~/.tauri/mode.key`; a Mode that is installed accepts nothing else, so that key and its password must not be lost.
+To release: raise the version in `app/src-tauri/tauri.conf.json`, `app/src-tauri/Cargo.toml` and `app/package.json`, then `NOTES="What is new" ./osx.sh release`. It makes the installer, `Mode.app.tar.gz` (the same notarized app), its signature and `latest.json`, and attaches the four to release `v<version>`. Then commit the installer to mode-downloads as `<version>/mode-<version>.pkg`, and point the download links of its README and of this one at it. The updates are signed with `~/.tauri/mode.key`; a Mode that is installed accepts nothing else, so that key and its password must not be lost.
 
 ## The VS Code extension
 
