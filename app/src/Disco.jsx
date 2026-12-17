@@ -132,6 +132,9 @@ function Shortcuts({ close }) {
 
 const typing = (el) => !!el?.closest?.(".cm-editor, textarea, input, select");
 
+/** The answer to a cell whose kernel went away. */
+const STOPPED = { ok: false, ename: "KernelStopped", evalue: "the kernel was stopped", traceback: [], compiled: [], kept: {}, images: [], seconds: 0, buildSeconds: 0 };
+
 export default function Disco({ path, initial, onDirty, onSaved, command, onRan }) {
   const [nb] = useState(() => parse(initial));
   const [cells, setCells] = useState(nb.cells);
@@ -142,7 +145,7 @@ export default function Disco({ path, initial, onDirty, onSaved, command, onRan 
   const [kernel, setKernel] = useState(null);       // the kernel's hello
   const [error, setError] = useState("");
   const [help, setHelp] = useState(false);
-  const live = useRef({ cells, running: null, waiting: new Map(), count: 0, focus, anchor, mode });
+  const live = useRef({ cells, running: null, waiting: new Map(), early: new Map(), stopped: false, count: 0, focus, anchor, mode });
   Object.assign(live.current, { cells, focus, anchor, mode });
   const views = useRef(new Map());                  // cell key -> its editor
   const nodes = useRef(new Map());                  // cell key -> its element
@@ -161,8 +164,11 @@ export default function Disco({ path, initial, onDirty, onSaved, command, onRan 
       const name = e.stdout ? "stdout" : "stderr";
       if (key) patch(key, (c) => ({ out: { ...(c.out || {}), [name]: ((c.out && c.out[name]) || "") + (e.stdout || e.stderr) } }));
     } else if (e.message?.ready) setKernel(e.message);
-    else if (e.message) live.current.waiting.get(e.message.id)?.(e.message);
-    else if (e.exited) { setKernel(null); for (const done of live.current.waiting.values()) done({ ok: false, ename: "KernelStopped", evalue: "the kernel was stopped", traceback: [], compiled: [], kept: {}, images: [], seconds: 0, buildSeconds: 0 }); }
+    else if (e.message) {
+      // a quick cell can be answered before disco_run has told us its number: the answer is kept until it is asked for
+      const done = live.current.waiting.get(e.message.id);
+      if (done) done(e.message); else live.current.early.set(e.message.id, e.message);
+    } else if (e.exited) { setKernel(null); live.current.stopped = true; for (const done of live.current.waiting.values()) done(STOPPED); }
   }), [path]);
 
   async function run(key) {
@@ -171,8 +177,9 @@ export default function Disco({ path, initial, onDirty, onSaved, command, onRan 
     live.current.running = key; setRunning(key); setError("");
     patch(key, { hidden: false, out: { stdout: "", stderr: "", result: null, html: null, images: [], error: null } });
     try {
+      live.current.stopped = false; live.current.early.clear();
       const id = await call("disco_run", { notebook: path, code: cell.source });
-      const reply = await new Promise((resolve) => live.current.waiting.set(id, resolve));
+      const reply = live.current.early.get(id) || (live.current.stopped ? STOPPED : await new Promise((resolve) => live.current.waiting.set(id, resolve)));
       live.current.waiting.delete(id);
       live.current.count += 1;
       onRan?.(reply);
