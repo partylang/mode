@@ -377,7 +377,7 @@ fn pip_install(name: String, app: AppHandle, state: State<App>) -> Answer<Value>
     Ok(json!({ "ok": got.ok(), "output": format!("{}{}", got.stdout, got.stderr) }))
 }
 
-const EXAMPLES: [(&str, &str); 6] = [
+const EXAMPLES: [(&str, &str); 7] = [
     ("README.md", include_str!("../../../examples/README.md")),
     ("fib.py", include_str!("../../../examples/fib.py")),
     ("mandelbrot.py", include_str!("../../../examples/mandelbrot.py")),
